@@ -1,0 +1,81 @@
+import type { ReactNode } from "react";
+import { SiPython, SiJavascript, SiTypescript, SiCplusplus, SiC, SiGo, SiRust, SiPhp, SiRuby, SiSwift, SiKotlin, SiDart, SiScala, SiR, SiJulia, SiLua, SiLuau, SiPerl, SiHaskell, SiElixir, SiErlang, SiClojure, SiFsharp, SiOcaml, SiApachegroovy, SiCrystal, SiNim, SiZig, SiV, SiD, SiFortran, SiAda, SiDelphi, SiRacket, SiCommonlisp, SiElm, SiPurescript, SiRescript, SiReason, SiHaxe, SiCoffeescript, SiAssemblyscript, SiWebassembly, SiSolidity, SiGleam, SiOdin, SiVala, SiGnubash, SiGraphql, SiHtml5, SiCss, SiSass, SiLess, SiLatex, SiWolframlanguage, SiOctave, SiGodotengine, SiArduino, SiProcessingfoundation, SiScratch } from "react-icons/si";
+import { FaJava } from "react-icons/fa";
+import { TbBrandCSharp, TbAssembly, TbBrandPowershell, TbSql } from "react-icons/tb";
+import { DiProlog } from "react-icons/di";
+
+export interface LanguageLogo {
+  node: ReactNode;
+  title: string;
+  hoverColor?: string;
+}
+
+// Logos for the home page strip (separate from LANGUAGES, so the translator dropdowns are untouched).
+export const LOGO_LANGUAGES: LanguageLogo[] = [
+  { node: <SiPython />, title: "Python", hoverColor: "#3776AB" },
+  { node: <SiJavascript />, title: "JavaScript", hoverColor: "#F7DF1E" },
+  { node: <SiTypescript />, title: "TypeScript", hoverColor: "#3178C6" },
+  { node: <FaJava />, title: "Java", hoverColor: "#ED8B00" },
+  { node: <SiCplusplus />, title: "C++" },
+  { node: <SiC />, title: "C", hoverColor: "#A8B9CC" },
+  { node: <TbBrandCSharp />, title: "C#", hoverColor: "#9B4F96" },
+  { node: <SiGo />, title: "Go", hoverColor: "#00ADD8" },
+  { node: <SiRust />, title: "Rust" },
+  { node: <SiPhp />, title: "PHP", hoverColor: "#777BB4" },
+  { node: <SiRuby />, title: "Ruby", hoverColor: "#CC342D" },
+  { node: <SiSwift />, title: "Swift", hoverColor: "#F05138" },
+  { node: <SiKotlin />, title: "Kotlin", hoverColor: "#7F52FF" },
+  { node: <SiDart />, title: "Dart", hoverColor: "#0175C2" },
+  { node: <SiScala />, title: "Scala", hoverColor: "#DC322F" },
+  { node: <SiR />, title: "R", hoverColor: "#276DC3" },
+  { node: <SiJulia />, title: "Julia", hoverColor: "#9558B2" },
+  { node: <SiLua />, title: "Lua" },
+  { node: <SiLuau />, title: "Luau", hoverColor: "#00A2FF" },
+  { node: <SiPerl />, title: "Perl", hoverColor: "#0073A1" },
+  { node: <SiHaskell />, title: "Haskell" },
+  { node: <SiElixir />, title: "Elixir", hoverColor: "#8847B9" },
+  { node: <SiErlang />, title: "Erlang" },
+  { node: <SiClojure />, title: "Clojure", hoverColor: "#5881D8" },
+  { node: <SiFsharp />, title: "F#", hoverColor: "#378BBA" },
+  { node: <SiOcaml />, title: "OCaml", hoverColor: "#EC6813" },
+  { node: <SiApachegroovy />, title: "Groovy", hoverColor: "#4298B8" },
+  { node: <SiCrystal />, title: "Crystal" },
+  { node: <SiNim />, title: "Nim" },
+  { node: <SiZig />, title: "Zig", hoverColor: "#F7A41D" },
+  { node: <SiV />, title: "V", hoverColor: "#5D87BF" },
+  { node: <SiD />, title: "D", hoverColor: "#B03931" },
+  { node: <SiFortran />, title: "Fortran", hoverColor: "#734F96" },
+  { node: <SiAda />, title: "Ada" },
+  { node: <SiDelphi />, title: "Delphi", hoverColor: "#E62431" },
+  { node: <SiRacket />, title: "Racket" },
+  { node: <SiCommonlisp />, title: "Common Lisp" },
+  { node: <DiProlog />, title: "Prolog" },
+  { node: <SiElm />, title: "Elm", hoverColor: "#1293D8" },
+  { node: <SiPurescript />, title: "PureScript" },
+  { node: <SiRescript />, title: "ReScript", hoverColor: "#E6484F" },
+  { node: <SiReason />, title: "Reason", hoverColor: "#DD4B39" },
+  { node: <SiHaxe />, title: "Haxe", hoverColor: "#EA8220" },
+  { node: <SiCoffeescript />, title: "CoffeeScript" },
+  { node: <SiAssemblyscript />, title: "AssemblyScript", hoverColor: "#007ACC" },
+  { node: <TbAssembly />, title: "Assembly" },
+  { node: <SiWebassembly />, title: "WebAssembly", hoverColor: "#654FF0" },
+  { node: <SiSolidity />, title: "Solidity" },
+  { node: <SiGleam />, title: "Gleam", hoverColor: "#FFAFF3" },
+  { node: <SiOdin />, title: "Odin", hoverColor: "#3882D2" },
+  { node: <SiVala />, title: "Vala" },
+  { node: <SiGnubash />, title: "Bash", hoverColor: "#4EAA25" },
+  { node: <TbBrandPowershell />, title: "PowerShell", hoverColor: "#5391FE" },
+  { node: <TbSql />, title: "SQL" },
+  { node: <SiGraphql />, title: "GraphQL", hoverColor: "#E10098" },
+  { node: <SiHtml5 />, title: "HTML", hoverColor: "#E34F26" },
+  { node: <SiCss />, title: "CSS" },
+  { node: <SiSass />, title: "Sass", hoverColor: "#CC6699" },
+  { node: <SiLess />, title: "Less" },
+  { node: <SiLatex />, title: "LaTeX", hoverColor: "#008080" },
+  { node: <SiWolframlanguage />, title: "Wolfram", hoverColor: "#DD1100" },
+  { node: <SiOctave />, title: "Octave", hoverColor: "#0790C0" },
+  { node: <SiGodotengine />, title: "GDScript", hoverColor: "#478CBF" },
+  { node: <SiArduino />, title: "Arduino", hoverColor: "#00878F" },
+  { node: <SiProcessingfoundation />, title: "Processing", hoverColor: "#006699" },
+  { node: <SiScratch />, title: "Scratch", hoverColor: "#855CD6" },
+];

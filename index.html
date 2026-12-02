@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Code Translator</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('ct-theme');
+        if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        var d = document.documentElement;
+        d.classList.toggle('dark', t === 'dark');
+        d.style.colorScheme = t;
+        var l = localStorage.getItem('ct-lang') === 'ar' ? 'ar' : 'en';
+        d.lang = l;
+        d.dir = l === 'ar' ? 'rtl' : 'ltr';
+      } catch (e) { }
+    })();
+  </script>
+  <style>
+    /* Pre-paint background; keep in sync with --bg in src/index.css */
+    html {
+      background: #F7F8F5
+    }
+
+    html.dark {
+      background: #0B0B0C
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>
