@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@property --bg-fade {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* Tailwind utilities (bg-page, bg-surface, text-fg, bg-accent, ...) map to the design tokens below. */
 @theme inline {
   --color-page: var(--bg);
@@ -86,6 +92,14 @@ body {
   animation: box-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes soft-in {
+  from { opacity: 0; }
+}
+
+.soft-in {
+  animation: soft-in 0.6s ease-out 0.1s backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .box-pop {
     animation: none;
@@ -94,6 +108,7 @@ body {
 
 html {
   scrollbar-width: none;
+  scrollbar-gutter: stable;
   -ms-overflow-style: none;
 }
 

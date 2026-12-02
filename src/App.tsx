@@ -38,7 +38,6 @@ export default function App() {
         {!isHome && <div className="mb-4"><FeaturesMenu route={route} /></div>}
         <Page />
       </main>
-      <footer className="border-t border-line py-4 text-center text-xs text-muted">Code Translator</footer>
     </div>
   );
 }

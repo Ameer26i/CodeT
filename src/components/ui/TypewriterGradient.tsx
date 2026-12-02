@@ -11,8 +11,6 @@ type TypewriterGradientProps = {
   onErased?: () => void;
 };
 
-let played = false;
-
 export function TypewriterGradient({
   text,
   speed = 90,
@@ -22,7 +20,7 @@ export function TypewriterGradient({
   eraseSpeed = 35,
   onErased,
 }: TypewriterGradientProps) {
-  const [count, setCount] = useState(played ? text.length : 0);
+  const [count, setCount] = useState(0);
   const countRef = useRef(count);
   countRef.current = count;
   const onErasedRef = useRef(onErased);
@@ -31,13 +29,7 @@ export function TypewriterGradient({
   useEffect(() => {
     if (erase) return;
 
-    if (played) {
-      setCount(text.length);
-      return;
-    }
-
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      played = true;
       setCount(text.length);
       return;
     }
@@ -45,10 +37,7 @@ export function TypewriterGradient({
     let index = 0;
     let timer: number | undefined;
     const typeNext = () => {
-      if (index >= text.length) {
-        played = true;
-        return;
-      }
+      if (index >= text.length) return;
       timer = window.setTimeout(() => {
         index += 1;
         setCount(index);
@@ -62,7 +51,6 @@ export function TypewriterGradient({
 
   useEffect(() => {
     if (!erase) return;
-    played = true;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setCount(0);

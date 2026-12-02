@@ -30,7 +30,7 @@ export default function GeneratorPage() {
         <label className="flex flex-col rounded-xl border border-line bg-surface p-3">
           <span className="mb-2 text-sm font-semibold">{t('gn.prompt')}</span>
           <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder={t('gn.placeholder')}
-            className="min-h-72 flex-1 resize-y rounded-lg border border-line bg-page p-3 text-sm leading-6 outline-none focus:border-ring lg:min-h-[330px]" />
+            className="min-h-72 flex-1 resize-y rounded-lg border border-line bg-page p-3 text-sm leading-6 outline-none focus:border-ring lg:min-h-82.5" />
         </label>
         <ResultPanel title={t('gn.title')} lang={to} value={result?.code ?? ''} filename="generated" emptyTitle={t('tr.empty')} />
       </div>
