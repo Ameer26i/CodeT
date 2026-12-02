@@ -8,45 +8,16 @@ export interface RunOutcome {
   timedOut?: boolean;
 }
 
-const WORKER_SRC = `
-const format = (value) => {
-  if (typeof value === 'string') return value;
-  try { return JSON.stringify(value, null, 2) ?? String(value); }
-  catch { return String(value); }
-};
-const lines = [];
-const push = (...args) => lines.push(args.map(format).join(' '));
-console.log = push;
-console.info = push;
-console.warn = push;
-console.error = push;
-self.onmessage = async (event) => {
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  try {
-    await new AsyncFunction(event.data)();
-    self.postMessage({ output: lines.join('\\n') });
-  } catch (error) {
-    self.postMessage({
-      output: lines.join('\\n'),
-      error: String((error && error.stack) || error),
-    });
-  }
-};`;
-
 export function runJs(
   code: string,
   timeoutMs = 5000,
   signal?: AbortSignal,
 ): Promise<RunOutcome> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(
-      new Blob([WORKER_SRC], { type: 'text/javascript' }),
-    );
     let worker: Worker;
     try {
-      worker = new Worker(url);
+      worker = new Worker('/javascript-worker.js');
     } catch (error) {
-      URL.revokeObjectURL(url);
       reject(error);
       return;
     }
@@ -58,7 +29,6 @@ export function runJs(
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
       worker.terminate();
-      URL.revokeObjectURL(url);
       resolve(result);
     };
     const onAbort = () => finish({ output: '' });
