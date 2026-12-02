@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
-import { useI18n } from '../i18n';
+import { translateKey, useI18n } from '../i18n';
 import { getLang, type LangId } from '../data/languages';
 import { useServiceAction, type Status } from '../hooks/useServiceAction';
 import { useSourceActions } from '../hooks/useSourceActions';
@@ -44,12 +44,12 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export default function TranslatorPage() {
-  const { t } = useI18n();
+  const { t, lang: uiLang } = useI18n();
   const [from, setFrom] = useState<LangId>('python');
   const [to, setTo] = useState<LangId>('javascript');
   const [source, setSource] = useState('');
   const [tab, setTab] = useState<Tab>('explanation');
-  const { status, result, run, reset } = useServiceAction();
+  const { status, result, error, run, reset } = useServiceAction();
   const translated = result?.code ?? '';
 
   const clear = () => {
@@ -116,7 +116,7 @@ export default function TranslatorPage() {
       </div>
       {status === 'error' && (
         <div className="mb-4">
-          <ErrorMessage message={t('err.service')} />
+          <ErrorMessage message={error ?? t('err.service')} />
         </div>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
@@ -161,14 +161,14 @@ export default function TranslatorPage() {
         <div role="tabpanel">
           {tab === 'explanation' && (
             <ExplanationPanel
-              items={(result?.notes ?? []).map((key) => t(key))}
+              items={(result?.notes ?? []).map((message) => translateKey(uiLang, message))}
               empty={{ title: t('tr.empty'), body: t('tr.emptyBody') }}
             />
           )}
           {tab === 'warnings' && (
             <ExplanationPanel
               tone="warn"
-              items={(result?.warnings ?? []).map((key) => t(key))}
+              items={(result?.warnings ?? []).map((message) => translateKey(uiLang, message))}
               empty={{ title: t('tr.noWarnings') }}
             />
           )}
@@ -184,7 +184,7 @@ export default function TranslatorPage() {
                     {getLang(from).label} → {getLang(to).label}
                   </span>
                 </Stat>
-                <Stat label={t('demo.badge')}>{t('demo.note')}</Stat>
+                <Stat label={t('ai.badge')}>{t('ai.note')}</Stat>
               </dl>
             </section>
           )}

@@ -1,6 +1,6 @@
-export type LangId = 'python' | 'cpp' | 'javascript' | 'java' | 'c' | 'csharp' | 'typescript' | 'php' | 'go' | 'rust' | 'kotlin' | 'swift';
+export type LangId = 'python' | 'cpp' | 'javascript' | 'java' | 'c' | 'csharp' | 'typescript' | 'html' | 'php' | 'go' | 'rust' | 'kotlin' | 'swift';
 
-export interface ProgLang { id: LangId; label: string; ext: string; badge: string; comment: string }
+export interface ProgLang { id: LangId; label: string; ext: string; badge: string; comment: string; commentEnd?: string }
 
 // `id` doubles as the Monaco language id.
 export const LANGUAGES: ProgLang[] = [
@@ -11,6 +11,7 @@ export const LANGUAGES: ProgLang[] = [
   { id: 'c', label: 'C', ext: 'c', badge: 'C', comment: '//' },
   { id: 'csharp', label: 'C#', ext: 'cs', badge: 'C#', comment: '//' },
   { id: 'typescript', label: 'TypeScript', ext: 'ts', badge: 'TS', comment: '//' },
+  { id: 'html', label: 'HTML', ext: 'html', badge: 'HTML', comment: '<!--', commentEnd: '-->' },
   { id: 'php', label: 'PHP', ext: 'php', badge: 'PHP', comment: '//' },
   { id: 'go', label: 'Go', ext: 'go', badge: 'Go', comment: '//' },
   { id: 'rust', label: 'Rust', ext: 'rs', badge: 'Rs', comment: '//' },

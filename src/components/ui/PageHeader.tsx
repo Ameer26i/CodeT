@@ -8,9 +8,9 @@ export function PageHeader({ title, desc }: { title: string; desc: string }) {
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-1 text-sm text-muted">{desc}</p>
       </div>
-      <span title={t('demo.note')} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
+      <span title={t('ai.note')} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
         <span aria-hidden className="size-1.5 rounded-full bg-accent" />
-        {t('demo.badge')}
+        {t('ai.badge')}
       </span>
     </div>
   );

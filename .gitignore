@@ -1,9 +1,8 @@
 node_modules
 dist
-.env
-.env.*
+.env*
+!.env.example
 *.local
 .vscode/*
 !.vscode/extensions.json
 .vercel
-.env*

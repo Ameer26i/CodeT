@@ -13,7 +13,7 @@ const RULES: Record<string, Rule[]> = {
   go: [[/^package \w+/m, 2], [/\bfunc \w+\(/, 2], [/\bfmt\.\w+\(/, 2], [/:=/, 1]],
   rust: [[/\bfn \w+/, 2], [/\blet mut\b/, 2], [/println!\(/, 2], [/\buse std::/, 2]],
   php: [[/<\?php/, 2], [/\$\w+\s*=/, 1], [/\becho\b/, 1]],
-  html: [[/<!DOCTYPE html/i, 2], [/<html\b/i, 2], [/<\/(div|p|span|body|head)>/i, 1]],
+  html: [[/<!DOCTYPE html/i, 2], [/<html\b/i, 2], [/<([a-z][\w-]*)\b[^>]*>[\s\S]*<\/\1\s*>/i, 2], [/<\/(div|p|span|body|head)>/i, 1]],
   css: [[/[.#]?[\w-]+\s*\{[^}]*:\s*[^}]*;/, 2]],
   sql: [[/\bSELECT\b[\s\S]*\bFROM\b/i, 2], [/\b(INSERT INTO|CREATE TABLE|UPDATE \w+ SET)\b/i, 2]],
 };
@@ -28,6 +28,12 @@ function isJson(src: string) {
 export function detectLang(code: string): LangId | null {
   if (code.trim().length < 6) return null;
   if (isJson(code)) return 'json' as LangId;
+  if (
+    /<!doctype\s+html\b/i.test(code) ||
+    /<html\b[\s\S]*<\/html\s*>/i.test(code)
+  ) {
+    return 'html';
+  }
 
   const scores: Record<string, number> = {};
   for (const [id, rules] of Object.entries(RULES)) {

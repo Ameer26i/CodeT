@@ -1,4 +1,5 @@
 import { LANGUAGES, getLang, type LangId } from '../../data/languages';
+import { CustomSelect, type SelectOption } from '../ui/CustomSelect';
 
 export function LangBadge({ id }: { id: LangId }) {
   const l = getLang(id);
@@ -12,16 +13,27 @@ export function LangBadge({ id }: { id: LangId }) {
 interface Props { value: LangId; onChange: (id: LangId) => void; label: string }
 
 export function LanguageSelector({ value, onChange, label }: Props) {
+  const options: SelectOption<LangId>[] = LANGUAGES.map((language) => ({
+    value: language.id,
+    label: language.label,
+  }));
+
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <div className="flex items-center gap-2 text-sm">
       <span className="text-muted">{label}</span>
-      <span className="flex items-center gap-2 rounded-lg border border-line bg-page px-2 py-1.5">
-        <LangBadge id={value} />
-        <select value={value} onChange={(e) => onChange(e.target.value as LangId)} aria-label={label}
-          className="bg-transparent pe-1 text-sm font-medium outline-none" dir="ltr">
-          {LANGUAGES.map((l) => <option key={l.id} value={l.id} className="bg-surface text-fg">{l.label}</option>)}
-        </select>
-      </span>
-    </label>
+      <CustomSelect
+        value={value}
+        onChange={onChange}
+        options={options}
+        ariaLabel={label}
+        className="py-1.5"
+        renderValue={(option) => (
+          <span className="flex items-center gap-2">
+            <LangBadge id={value} />
+            <span dir="ltr">{option?.label}</span>
+          </span>
+        )}
+      />
+    </div>
   );
 }

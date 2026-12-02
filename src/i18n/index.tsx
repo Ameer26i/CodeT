@@ -7,7 +7,10 @@ export type Lang = 'en' | 'ar';
 type Dir = 'ltr' | 'rtl';
 
 const dicts: Record<Lang, Record<Key, string>> = { en, ar };
-export const translateKey = (lang: Lang, key: Key): string => dicts[lang][key];
+export const translateKey = (lang: Lang, key: string): string =>
+  Object.prototype.hasOwnProperty.call(dicts[lang], key)
+    ? dicts[lang][key as Key]
+    : key;
 
 interface I18nValue { lang: Lang; dir: Dir; setLang: (l: Lang) => void; t: (k: Key) => string }
 const I18nContext = createContext<I18nValue | null>(null);

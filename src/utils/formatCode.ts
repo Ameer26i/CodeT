@@ -1,11 +1,12 @@
 import type { Plugin } from 'prettier';
 import type { LangId } from '../data/languages';
 
-type Parser = 'babel' | 'typescript';
+type Parser = 'babel' | 'typescript' | 'html';
 
 const PARSERS: Partial<Record<LangId, Parser>> = {
   javascript: 'babel',
   typescript: 'typescript',
+  html: 'html',
 };
 
 export const canFormat = (lang: LangId): boolean => PARSERS[lang] !== undefined;
@@ -17,6 +18,10 @@ async function pluginsFor(parser: Parser): Promise<Plugin[]> {
       import('prettier/plugins/estree'),
     ]);
     return [babel, estree];
+  }
+  if (parser === 'html') {
+    const html = await import('prettier/plugins/html');
+    return [html];
   }
   const [typescript, estree] = await Promise.all([
     import('prettier/plugins/typescript'),

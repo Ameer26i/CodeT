@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { Lang } from '../../i18n';
+import { CustomSelect, type SelectOption } from '../ui/CustomSelect';
 
 interface Props {
   open: boolean;
@@ -34,6 +35,10 @@ export function ExplainDrawer({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const outputLanguages: SelectOption<Lang>[] = [
+    { value: 'en', label: 'English' },
+    { value: 'ar', label: 'العربية' },
+  ];
 
   const close = () => {
     const target = returnFocusRef.current;
@@ -75,23 +80,16 @@ export function ExplainDrawer({
         <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
           <h2 className="text-sm font-semibold">{title}</h2>
           <div className="flex items-center gap-2">
-            <label className="flex items-center gap-1.5 text-xs">
+            <div className="flex items-center gap-1.5 text-xs">
               <span className="text-muted">{outLabel}</span>
-              <select
+              <CustomSelect
                 value={outLang}
-                onChange={(event) =>
-                  onOutLang(event.target.value === 'ar' ? 'ar' : 'en')
-                }
-                className="rounded-lg border border-line bg-page px-2 py-1 text-xs font-medium"
-              >
-                <option value="en" className="bg-surface text-fg">
-                  English
-                </option>
-                <option value="ar" className="bg-surface text-fg">
-                  العربية
-                </option>
-              </select>
-            </label>
+                onChange={onOutLang}
+                options={outputLanguages}
+                ariaLabel={outLabel}
+                className="py-1 text-xs"
+              />
+            </div>
             <button
               type="button"
               ref={closeButtonRef}

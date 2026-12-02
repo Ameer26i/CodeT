@@ -13,7 +13,7 @@ export default function GeneratorPage() {
   const { t } = useI18n();
   const [to, setTo] = useState<LangId>('python');
   const [prompt, setPrompt] = useState('');
-  const { status, result, run } = useServiceAction();
+  const { status, result, error, run } = useServiceAction();
 
   return (
     <>
@@ -25,7 +25,7 @@ export default function GeneratorPage() {
             onClick={() => void run({ action: 'generate', prompt, to })} />
         </div>
       </div>
-      {status === 'error' && <div className="mb-4"><ErrorMessage message={t('err.service')} /></div>}
+      {status === 'error' && <div className="mb-4"><ErrorMessage message={error ?? t('err.service')} /></div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <label className="flex flex-col rounded-xl border border-line bg-surface p-3">
           <span className="mb-2 text-sm font-semibold">{t('gn.prompt')}</span>

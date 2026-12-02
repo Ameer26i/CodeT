@@ -1,0 +1,120 @@
+import {
+  GEMINI_MODELS,
+  GeminiServiceError,
+  runGemini,
+  validateServiceRequest,
+} from './gemini.mjs';
+
+const maxBodyBytes = 256 * 1024;
+const rateLimit = 30;
+const rateWindowMs = 60_000;
+
+export function createApiHandler({
+  apiKey = process.env.GEMINI_API_KEY,
+  trustProxy = process.env.TRUST_PROXY === 'true',
+} = {}) {
+  const requestsByIp = new Map();
+
+  function sendJson(response, status, body) {
+    response.writeHead(status, {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    });
+    response.end(JSON.stringify(body));
+  }
+
+  function clientIp(request) {
+    if (trustProxy) {
+      const forwarded = request.headers['x-forwarded-for'];
+      if (typeof forwarded === 'string') {
+        return forwarded.split(',').pop()?.trim() || 'unknown';
+      }
+    }
+    return request.socket.remoteAddress ?? 'unknown';
+  }
+
+  function isRateLimited(ip) {
+    const now = Date.now();
+    const recent = (requestsByIp.get(ip) ?? []).filter(
+      (timestamp) => now - timestamp < rateWindowMs,
+    );
+    if (recent.length >= rateLimit) {
+      requestsByIp.set(ip, recent);
+      return true;
+    }
+    recent.push(now);
+    requestsByIp.set(ip, recent);
+    return false;
+  }
+
+  function readJson(request) {
+    return new Promise((resolve, reject) => {
+      const chunks = [];
+      let size = 0;
+      let oversized = false;
+
+      request.on('data', (chunk) => {
+        size += chunk.length;
+        if (size > maxBodyBytes) {
+          oversized = true;
+          chunks.length = 0;
+        } else if (!oversized) {
+          chunks.push(chunk);
+        }
+      });
+      request.on('end', () => {
+        if (oversized) {
+          reject(new GeminiServiceError('INVALID_REQUEST', 413));
+          return;
+        }
+        try {
+          resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        } catch {
+          reject(new GeminiServiceError('INVALID_REQUEST', 400));
+        }
+      });
+      request.on('error', () => {
+        reject(new GeminiServiceError('INVALID_REQUEST', 400));
+      });
+    });
+  }
+
+  return async function handleApiRequest(request, response) {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+
+    if (url.pathname === '/api/health' && request.method === 'GET') {
+      sendJson(response, 200, {
+        configured: Boolean(apiKey),
+        models: GEMINI_MODELS,
+      });
+      return;
+    }
+
+    if (url.pathname !== '/api/ai' || request.method !== 'POST') {
+      sendJson(response, 404, { error: 'NOT_FOUND' });
+      return;
+    }
+
+    if (isRateLimited(clientIp(request))) {
+      sendJson(response, 429, { error: 'AI_RATE_LIMITED' });
+      return;
+    }
+
+    try {
+      const body = await readJson(request);
+      if (!validateServiceRequest(body)) {
+        sendJson(response, 400, { error: 'INVALID_REQUEST' });
+        return;
+      }
+      sendJson(response, 200, await runGemini(body, { apiKey }));
+    } catch (error) {
+      if (error instanceof GeminiServiceError) {
+        sendJson(response, error.status, { error: error.code });
+        return;
+      }
+      console.error('Gemini service failed unexpectedly.');
+      sendJson(response, 500, { error: 'AI_REQUEST_FAILED' });
+    }
+  };
+}

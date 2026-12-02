@@ -64,6 +64,30 @@ body {
   background: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
+.custom-select-listbox {
+  scrollbar-color: var(--accent) transparent;
+  scrollbar-width: thin;
+  box-shadow: 0 14px 32px rgb(0 0 0 / 20%);
+}
+
+.dark .custom-select-listbox {
+  box-shadow: 0 16px 36px rgb(0 0 0 / 52%);
+}
+
+.custom-select-listbox::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-select-listbox::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-select-listbox::-webkit-scrollbar-thumb {
+  border: 1px solid var(--surface);
+  border-radius: 999px;
+  background: var(--accent);
+}
+
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;

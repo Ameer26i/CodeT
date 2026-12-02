@@ -12,6 +12,7 @@ import { CodePanel } from '../components/editor/CodePanel';
 import { ResultPanel } from '../components/editor/ResultPanel';
 import { ExplanationPanel } from '../components/editor/ExplanationPanel';
 import { ExplainDrawer } from '../components/editor/ExplainDrawer';
+import { HtmlPreviewPanel } from '../components/editor/HtmlPreviewPanel';
 import type { ToolbarAction } from '../components/editor/EditorToolbar';
 import { ErrorMessage } from '../components/feedback/States';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -122,13 +123,14 @@ export default function EditorPage() {
       explainLang: outLang,
     });
   };
-  const explainItems = (explainer.result?.notes ?? []).map((k) =>
-    translateKey(outLang, k),
+  const explainItems = (explainer.result?.notes ?? []).map((message) =>
+    translateKey(outLang, message),
   );
 
   /* ---------- Run (the result panel appears only after pressing Run) ---------- */
   const remote = useServiceAction();
   const [showOutput, setShowOutput] = useState(false);
+  const [htmlPreview, setHtmlPreview] = useState<string | null>(null);
   const [local, setLocal] = useState({ busy: false, text: '' });
   const runsLocally = canRunLocally(lang);
   const running = local.busy || remote.status === 'loading';
@@ -136,6 +138,12 @@ export default function EditorPage() {
 
   const onRun = async () => {
     setShowOutput(true);
+    if (lang === 'html') {
+      remote.reset();
+      setLocal({ busy: false, text: '' });
+      setHtmlPreview(code);
+      return;
+    }
     if (runsLocally) {
       remote.reset();
       setLocal({ busy: true, text: '' });
@@ -158,6 +166,7 @@ export default function EditorPage() {
     dismissed.current = null;
     setNotice(null);
     setShowOutput(false);
+    setHtmlPreview(null);
     setLocal({ busy: false, text: '' });
     fixer.reset();
     remote.reset();
@@ -173,7 +182,7 @@ export default function EditorPage() {
   const tools: ToolbarAction[] = [
     {
       key: 'prettier',
-      label: 'Prettier',
+      label: t('ed.format'),
       icon: AlignLeft,
       onClick: () => void togglePrettier(),
       active: prettierOn,
@@ -265,7 +274,7 @@ export default function EditorPage() {
       )}
       {(fixer.status === 'error' || remote.status === 'error') && (
         <div className="mb-4">
-          <ErrorMessage message={t('err.service')} />
+          <ErrorMessage message={fixer.error ?? remote.error ?? t('err.service')} />
         </div>
       )}
 
@@ -282,21 +291,27 @@ export default function EditorPage() {
         {showRight && (
           <div className="box-pop flex flex-col gap-4">
             {showOutput && (
-              <ResultPanel
-                title={t('ed.output')}
-                lang={lang}
-                value={outputText}
-                filename="output"
-                emptyTitle={t('ed.outputEmpty')}
-                height={hasFix ? '180px' : '520px'}
-              />
+              lang === 'html' ? (
+                <HtmlPreviewPanel source={htmlPreview ?? ''} />
+              ) : (
+                <ResultPanel
+                  title={t('ed.output')}
+                  lang={lang}
+                  value={outputText}
+                  filename="output"
+                  emptyTitle={t('ed.outputEmpty')}
+                  height={hasFix ? '180px' : '520px'}
+                />
+              )
             )}
             {hasFix && fixer.result && (
               <>
                 <ExplanationPanel
                   title={t('fx.report')}
                   tone="warn"
-                  items={fixer.result.notes.map((k) => t(k))}
+                  items={fixer.result.notes.map((message) =>
+                    translateKey(uiLang, message),
+                  )}
                   empty={{ title: t('fx.empty') }}
                 />
                 <ResultPanel
@@ -326,7 +341,7 @@ export default function EditorPage() {
         title={t('ex.output')}
         closeLabel={t('ed.close')}
         loading={explainer.status === 'loading'}
-        error={explainer.status === 'error' ? t('err.service') : undefined}
+        error={explainer.status === 'error' ? explainer.error ?? t('err.service') : undefined}
         items={explainItems}
         emptyLabel={t('ex.empty')}
         outLang={outLang}
