@@ -3,11 +3,24 @@
   --logoloop-logoHeight: 28px;
   --logoloop-pad: 0px;
   position: relative;
+  view-transition-name: lang-marquee;
   overflow: hidden;
   overflow: clip;
   padding-top: var(--logoloop-pad);
   padding-bottom: var(--logoloop-pad);
   -webkit-tap-highlight-color: transparent;
+}
+
+::view-transition-group(lang-marquee) {
+  animation: none;
+}
+
+::view-transition-old(lang-marquee) {
+  display: none;
+}
+
+::view-transition-new(lang-marquee) {
+  animation: none;
 }
 
 .logoloop--vertical {

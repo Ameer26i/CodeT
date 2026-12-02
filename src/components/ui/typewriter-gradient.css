@@ -1,0 +1,79 @@
+.tw-wrap {
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+  padding-inline-end: 8px;
+}
+
+[dir="rtl"] .tw-wrap {
+  line-height: 1.5;
+}
+
+.tw-ghost {
+  visibility: hidden;
+  white-space: pre;
+}
+
+.tw-live {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  white-space: pre;
+  overflow: visible;
+}
+
+.tw-gradient {
+  color: transparent;
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: tw-gradient-shift 6s linear infinite;
+}
+
+.tw-caret {
+  flex: none;
+  display: inline-block;
+  width: 3px;
+  height: 1.1em;
+  margin-inline-start: 3px;
+  border-radius: 2px;
+  background: #c6f432;
+  box-shadow: 0 0 8px #c6f432;
+  animation: tw-blink 0.9s steps(1) infinite;
+}
+
+.tw-caret--solid {
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes tw-gradient-shift {
+  to { background-position: -220% 0; }
+}
+
+@keyframes tw-blink {
+
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tw-gradient,
+  .tw-caret {
+    animation: none;
+  }
+
+  .tw-caret {
+    opacity: 1;
+  }
+}

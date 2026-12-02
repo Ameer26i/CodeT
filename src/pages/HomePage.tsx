@@ -1,4 +1,4 @@
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import { type ComponentType, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Code2, Languages, Sparkles, X } from "lucide-react";
 import { useI18n } from "../i18n";
 import { useTheme } from "../theme/ThemeContext";
@@ -11,6 +11,7 @@ import LogoLoop from "../components/ui/LogoLoop";
 import { LanguageToggle } from "../components/ui/LanguageToggle";
 import { ThemeToggle } from "../components/ui/ThemeToggle";
 import SpecularButton from "../components/ui/SpecularButton";
+import { TypewriterGradient } from "../components/ui/TypewriterGradient";
 
 // Neutral ramp that ends in the accent, so the lime stays a small highlight (60-30-10).
 const DARK_COLORS = ["#303136", "#A1A1AA", "#F5F5F5", "#C6F432"];
@@ -64,22 +65,102 @@ export default function HomePage() {
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const [morphed, setMorphed] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const [erasing, setErasing] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const btnWrapRef = useRef<HTMLDivElement>(null);
+  const btnRectRef = useRef<DOMRect | null>(null);
+  const boxAnimationRef = useRef<Animation | null>(null);
+  const contentAnimationsRef = useRef<Animation[]>([]);
+  const cancelScrollRef = useRef<(() => void) | null>(null);
 
   const start = () => {
-    if (morphed) return;
+    if (erasing) return;
+    setErasing(true);
     setMorphed(true);
-    timer.current = window.setTimeout(() => setOpen(true), 1000);
+  };
+
+  const onErased = () => {
+    btnRectRef.current = btnWrapRef.current?.getBoundingClientRect() ?? null;
+    setOpen(true);
+  };
+
+  const finishClose = () => {
+    setOpen(false);
+    setMorphed(false);
+    setErasing(false);
+    setClosing(false);
+    btnRectRef.current = null;
   };
 
   const close = () => {
-    window.clearTimeout(timer.current);
-    setOpen(false);
-    setMorphed(false);
+    if (closing) return;
+
+    const boxAnimation = boxAnimationRef.current;
+    if (!boxAnimation || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      window.scrollTo(0, 0);
+      finishClose();
+      return;
+    }
+
+    setClosing(true);
+    cancelScrollRef.current?.();
+    const animations = [boxAnimation, ...contentAnimationsRef.current];
+    const currentTime = boxAnimation.currentTime;
+    const duration = typeof currentTime === "number" ? Math.max(0, currentTime) : 900;
+    animations.forEach((animation) => animation.reverse());
+
+    const scrollFrom = window.scrollY;
+    const startTime = performance.now();
+    const scrollBack = (now: number) => {
+      const progress = duration ? Math.min(1, (now - startTime) / duration) : 1;
+      const eased = 1 - Math.pow(1 - progress, 4);
+      window.scrollTo(0, scrollFrom * (1 - eased));
+      if (progress < 1) requestAnimationFrame(scrollBack);
+    };
+    if (scrollFrom && duration) requestAnimationFrame(scrollBack);
+    else window.scrollTo(0, 0);
+
+    void Promise.all(animations.map((animation) => animation.finished)).then(finishClose);
   };
   const [tab, setTab] = useState<TabId>("code");
   const boxRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    boxAnimationRef.current = null;
+    contentAnimationsRef.current = [];
+    if (!open) return;
+    const el = boxRef.current;
+    const from = btnRectRef.current;
+    if (!el || !from) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (typeof el.animate !== "function") return;
+
+    const to = el.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const insetY = Math.max(0, (to.height - from.height) / 2);
+    const insetX = Math.max(0, (to.width - from.width) / 2);
+    const duration = 900;
+    const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+    boxAnimationRef.current = el.animate(
+      [
+        {
+          transform: `translate(${dx}px, ${dy}px)`,
+          clipPath: `inset(${insetY}px ${insetX}px round 14px)`,
+        },
+        { transform: "translate(0, 0)", clipPath: "inset(0px 0px round 12px)" },
+      ],
+      { duration, easing, fill: "backwards" },
+    );
+
+    contentAnimationsRef.current = Array.from(el.children).map((child) =>
+      child.animate(
+        [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }],
+        { duration, easing: "ease-out", fill: "backwards" },
+      ),
+    );
+  }, [open]);
 
   useEffect(() => {
     if (!open) {
@@ -94,6 +175,7 @@ export default function HomePage() {
       cancelAnimationFrame(raf);
       window.clearTimeout(wait);
     };
+    cancelScrollRef.current = cancel;
     const wait = window.setTimeout(() => {
       const el = boxRef.current;
       if (!el) return;
@@ -112,12 +194,13 @@ export default function HomePage() {
         if (p < 1) raf = requestAnimationFrame(step);
       };
       raf = requestAnimationFrame(step);
-    }, 1200);
+    }, 800);
     window.addEventListener("wheel", cancel, { passive: true });
     window.addEventListener("touchstart", cancel, { passive: true });
     return () => {
       window.clearTimeout(wait);
       cancel();
+      if (cancelScrollRef.current === cancel) cancelScrollRef.current = null;
       window.removeEventListener("wheel", cancel);
       window.removeEventListener("touchstart", cancel);
     };
@@ -150,7 +233,7 @@ export default function HomePage() {
           <div className="h-[60vh] shrink-0" aria-hidden />
           <div
             ref={boxRef}
-            className="box-pop flex flex-1 flex-col overflow-hidden rounded-xl border border-black/10 bg-surface/95 backdrop-blur-sm dark:border-white/10"
+            className="flex flex-1 flex-col overflow-hidden rounded-xl border border-black/10 bg-surface/95 backdrop-blur-sm dark:border-white/10"
           >
             <div
               role="tablist"
@@ -173,14 +256,11 @@ export default function HomePage() {
                   {dir === "rtl" ? ar : en}
                 </button>
               ))}
-              <div className="ms-auto flex items-center gap-2">
-                <LanguageToggle />
-                <ThemeToggle />
-              </div>
               <button
                 onClick={close}
                 aria-label="Close"
-                className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-black/5 dark:hover:bg-white/10"
+                disabled={closing}
+                className="ms-auto rounded-lg p-1.5 text-zinc-500 transition hover:bg-black/5 disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-white/10"
               >
                 <X className="size-4" aria-hidden />
               </button>
@@ -204,16 +284,30 @@ export default function HomePage() {
         <LanguageToggle />
         <ThemeToggle />
       </div>
-      <SpecularButton
-        onClick={start}
-        size="lg"
-        className={`relative z-10 transition-all duration-500 ${morphed ? "pointer-events-none scale-90 opacity-0" : ""}`}
-        textColor={theme === "dark" ? "#F5F5F5" : "#171717"}
-        lineColor={theme === "dark" ? "#C6F432" : "#A8D927"}
-        baseColor={theme === "dark" ? "#525252" : "#D4D4D8"}
+      <div
+        ref={btnWrapRef}
+        className={`relative z-10 ${erasing ? "pointer-events-none" : ""}`}
       >
-        {t("home.cta")}
-      </SpecularButton>
+        <SpecularButton
+          onClick={start}
+          size="lg"
+          className="relative"
+          textColor={theme === "dark" ? "#F5F5F5" : "#171717"}
+          lineColor={theme === "dark" ? "#C6F432" : "#A8D927"}
+          baseColor={theme === "dark" ? "#525252" : "#D4D4D8"}
+        >
+          <TypewriterGradient
+            text={t("home.cta")}
+            erase={erasing}
+            onErased={onErased}
+            colors={
+              theme === "dark"
+                ? ["#F5F5F5", "#C6F432", "#A1A1AA", "#F5F5F5"]
+                : ["#171717", "#71717A", "#A8D927", "#171717"]
+            }
+          />
+        </SpecularButton>
+      </div>
       <div
         className={`absolute inset-x-0 bottom-5 z-10 transition-opacity duration-500 ${morphed ? "pointer-events-none opacity-0" : ""}`}
         dir="ltr"
