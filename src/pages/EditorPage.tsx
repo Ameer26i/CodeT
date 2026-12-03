@@ -18,7 +18,7 @@ import { ErrorMessage } from '../components/feedback/States';
 import { PageHeader } from '../components/ui/PageHeader';
 
 export default function EditorPage() {
-  const { t, lang: uiLang } = useI18n();
+  const { t, lang: uiLang, dir } = useI18n();
   const [code, setCode] = useState('');
   const [lang, setLang] = useState<LangId>('python');
   const [auto, setAuto] = useState(true); // false once the user picks a language by hand
@@ -324,18 +324,23 @@ export default function EditorPage() {
         </div>
       )}
 
-      <div className={`grid gap-4 ${showRight ? 'lg:grid-cols-2' : ''}`}>
-        <CodePanel
-          title={t('lbl.input')}
-          lang={lang}
-          value={code}
-          onChange={setCode}
-          actions={[...tools, ...sourceActions]}
-          height="520px"
-        />
+      <div
+        dir="ltr"
+        className={`grid gap-4 ${showRight ? 'lg:grid-cols-2' : ''}`}
+      >
+        <div dir={dir}>
+          <CodePanel
+            title={t('lbl.input')}
+            lang={lang}
+            value={code}
+            onChange={setCode}
+            actions={[...tools, ...sourceActions]}
+            height="520px"
+          />
+        </div>
 
         {showRight && (
-          <div className="box-pop flex flex-col gap-4">
+          <div dir={dir} className="box-pop flex flex-col gap-4">
             {showOutput &&
               (lang === 'html' ? (
                 <HtmlPreviewPanel source={htmlPreview ?? ''} />

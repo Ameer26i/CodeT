@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { Code2, Languages, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useTheme } from '../theme/ThemeContext';
@@ -26,6 +27,17 @@ const DARK_COLORS = ['#303136', '#A1A1AA', '#F5F5F5', '#C6F432'];
 const LIGHT_COLORS = ['#D4D4D8', '#A1A1AA', '#71717A', '#A8D927'];
 
 type TabId = 'code' | 'translator' | 'generator';
+type Side = 'left' | 'right';
+
+const reducedMotion = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+const settle = (animation: Animation) => animation.finished.catch(() => {});
+const offscreen = (side: Side, root: DOMRect, rect: DOMRect) =>
+  side === 'right' ? root.right - rect.left + 8 : root.left - rect.right - 8;
+
+const SLOT_MS = 800;
 
 type LogoLoopProps = {
   logos: typeof LOGO_LANGUAGES;
@@ -69,7 +81,7 @@ const TABS = [
 ] as const;
 
 export default function HomePage() {
-  const { t, dir } = useI18n();
+  const { t, dir, lang, setLang } = useI18n();
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const [morphed, setMorphed] = useState(false);
@@ -86,6 +98,56 @@ export default function HomePage() {
   const scrollRafRef = useRef(0);
   const slotRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const langRef = useRef<HTMLDivElement>(null);
+  const themeRef = useRef<HTMLDivElement>(null);
+  const aliveRef = useRef(true);
+  const eraseDoneRef = useRef<(() => void) | null>(null);
+  const [side, setSide] = useState<Side>(dir === 'rtl' ? 'left' : 'right');
+  const [switching, setSwitching] = useState(false);
+  const [langErasing, setLangErasing] = useState(false);
+  const [labelLang, setLabelLang] = useState<'en' | 'ar'>(
+    lang === 'en' ? 'ar' : 'en',
+  );
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setSide(dir === 'rtl' ? 'left' : 'right');
+  }, [dir]);
+
+  useEffect(() => {
+    setLabelLang(lang === 'en' ? 'ar' : 'en');
+  }, [lang]);
+
+  useLayoutEffect(() => {
+    if (open) return;
+    const root = rootRef.current;
+    if (!root || reducedMotion()) return;
+    const rootRect = root.getBoundingClientRect();
+    [themeRef.current, langRef.current].forEach((el, i) => {
+      if (!el || typeof el.animate !== 'function') return;
+      const offset = offscreen(side, rootRect, el.getBoundingClientRect());
+      el.animate(
+        [
+          { transform: `translateX(${offset}px)`, opacity: 0 },
+          { transform: 'translateX(0)', opacity: 1 },
+        ],
+        {
+          duration: 700,
+          delay: 250 + i * 120,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'backwards',
+        },
+      );
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const stopScroll = useCallback(() => {
     cancelAnimationFrame(scrollRafRef.current);
@@ -109,7 +171,8 @@ export default function HomePage() {
   }, [stopScroll]);
 
   const start = () => {
-    if (erasing) return;
+    if (erasing || switching) return;
+    slideOut();
     setBgHeight(rootRef.current?.clientHeight ?? null);
     setErasing(true);
   };
@@ -122,6 +185,132 @@ export default function HomePage() {
       null;
     setMorphed(true);
     setOpen(true);
+  };
+
+  const slideOut = () => {
+    const root = rootRef.current;
+    if (!root || reducedMotion()) return;
+    const rootRect = root.getBoundingClientRect();
+    [themeRef.current, langRef.current].forEach((el, i) => {
+      if (!el || typeof el.animate !== 'function') return;
+      const offset = offscreen(side, rootRect, el.getBoundingClientRect());
+      el.animate(
+        [
+          { transform: 'translateX(0)' },
+          { transform: `translateX(${offset}px)` },
+        ],
+        {
+          duration: 500,
+          delay: i * 90,
+          easing: 'cubic-bezier(0.55, 0, 1, 0.45)',
+          fill: 'forwards',
+        },
+      );
+    });
+  };
+
+  const switchLanguage = async () => {
+    if (switching || erasing) return;
+    const next = lang === 'en' ? 'ar' : 'en';
+    const root = rootRef.current;
+    const toolbar = toolbarRef.current;
+    const themeEl = themeRef.current;
+    const langEl = langRef.current;
+    if (
+      !root ||
+      !toolbar ||
+      !themeEl ||
+      !langEl ||
+      reducedMotion() ||
+      typeof themeEl.animate !== 'function'
+    ) {
+      setLang(next);
+      return;
+    }
+
+    setSwitching(true);
+    try {
+      setLabelLang(lang === 'en' ? 'en' : 'ar');
+      await wait(SLOT_MS + 50);
+      if (!aliveRef.current) return;
+
+      const rootRect = root.getBoundingClientRect();
+      const themeRect = themeEl.getBoundingClientRect();
+      const langRect = langEl.getBoundingClientRect();
+      const cs = getComputedStyle(toolbar);
+      const gap = parseFloat(cs.columnGap) || 8;
+      const edge = parseFloat(side === 'right' ? cs.right : cs.left) || 16;
+      const goingLeft = side === 'right';
+      const themeDx = goingLeft
+        ? rootRect.left + edge - themeRect.left
+        : rootRect.right - edge - themeRect.right;
+      const langDx = goingLeft
+        ? rootRect.left + edge + themeRect.width + gap - langRect.left
+        : rootRect.right - edge - themeRect.width - gap - langRect.right;
+      const dip = themeRect.height + 8;
+
+      const themeAnim = themeEl.animate(
+        [
+          { transform: 'translate(0px, 0px)', offset: 0, easing: 'ease-out' },
+          {
+            transform: `translate(0px, ${dip}px)`,
+            offset: 0.2,
+            easing: 'cubic-bezier(0.65, 0, 0.35, 1)',
+          },
+          {
+            transform: `translate(${themeDx}px, ${dip}px)`,
+            offset: 0.8,
+            easing: 'ease-in',
+          },
+          { transform: `translate(${themeDx}px, 0px)`, offset: 1 },
+        ],
+        { duration: 900, fill: 'forwards' },
+      );
+      await settle(themeAnim);
+      if (!aliveRef.current) return;
+
+      const langAnim = langEl.animate(
+        [
+          { transform: 'translateX(0px)' },
+          { transform: `translateX(${langDx}px)` },
+        ],
+        {
+          duration: 600,
+          easing: 'cubic-bezier(0.65, 0, 0.35, 1)',
+          fill: 'forwards',
+        },
+      );
+      await settle(langAnim);
+      if (!aliveRef.current) return;
+
+      flushSync(() => setSide(goingLeft ? 'left' : 'right'));
+      themeAnim.cancel();
+      langAnim.cancel();
+
+      await new Promise<void>((resolve) => {
+        eraseDoneRef.current = resolve;
+        setLangErasing(true);
+      });
+      if (!aliveRef.current) return;
+
+      setLang(next);
+    } finally {
+      eraseDoneRef.current = null;
+      if (aliveRef.current) {
+        setLangErasing(false);
+        setSwitching(false);
+      }
+    }
+  };
+
+  const handleErased = () => {
+    const done = eraseDoneRef.current;
+    if (done) {
+      eraseDoneRef.current = null;
+      done();
+      return;
+    }
+    onErased();
   };
 
   const finishClose = () => {
@@ -371,10 +560,26 @@ export default function HomePage() {
       {background}
       <h1 className="sr-only">Code Translator</h1>
       <div
-        className={`absolute inset-e-4 top-4 z-20 flex items-center gap-2 transition-opacity duration-500${soft} ${erasing ? 'pointer-events-none opacity-0' : ''}`}
+        ref={toolbarRef}
+        dir="ltr"
+        className={`absolute top-4 z-20 flex items-center gap-2 ${
+          side === 'right' ? 'right-4 flex-row' : 'left-4 flex-row-reverse'
+        } ${erasing ? 'pointer-events-none' : ''}`}
       >
-        <LanguageToggle />
-        <ThemeToggle />
+        <div
+          ref={langRef}
+          dir={dir}
+          className={switching ? 'pointer-events-none' : ''}
+        >
+          <LanguageToggle target={labelLang} onToggle={switchLanguage} />
+        </div>
+        <div
+          ref={themeRef}
+          dir={dir}
+          className={switching ? 'pointer-events-none' : ''}
+        >
+          <ThemeToggle />
+        </div>
       </div>
       <div
         ref={btnWrapRef}
@@ -390,8 +595,9 @@ export default function HomePage() {
         >
           <TypewriterGradient
             text={t('home.cta')}
-            erase={erasing}
-            onErased={onErased}
+            direction={dir}
+            erase={erasing || langErasing}
+            onErased={handleErased}
             colors={
               theme === 'dark'
                 ? ['#F5F5F5', '#C6F432', '#A1A1AA', '#F5F5F5']
