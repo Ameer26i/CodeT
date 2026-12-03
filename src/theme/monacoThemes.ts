@@ -35,3 +35,73 @@ export function defineMonacoThemes(monaco: Monaco): void {
     },
   });
 }
+
+export function defineMonacoLanguages(monaco: Monaco): void {
+  const languages = [
+    {
+      id: 'assembly',
+      extensions: ['.asm', '.s', '.nasm'],
+      aliases: ['Assembly', 'asm'],
+      tokenizer: {
+        root: [
+          [/;.*$|\/\/.*$/, 'comment'],
+          [/^\s*[.$A-Z_][\w.$]*:/i, 'type.identifier'],
+          [/\b(?:section|global|extern|db|dw|dd|dq|times|equ|org|align|resb|resw|resd)\b/i, 'keyword'],
+          [/\b(?:mov|lea|push|pop|call|ret|jmp|je|jne|jz|jnz|cmp|test|add|sub|mul|div|inc|dec|and|or|xor|not|syscall|nop)\b/i, 'keyword'],
+          [/\b(?:r(?:[0-9]|1[0-5])(?:d|w|b)?|[re]?[abcd]x|[re]?[sd]i|[re]?[sb]p|eip|rip)\b/i, 'type'],
+          [/0x[\da-f]+|\b\d+\b/i, 'number'],
+          [/"([^"\\]|\\.)*"|'([^'\\]|\\.)*'/, 'string'],
+          [/[A-Za-z_.$][\w.$]*/, 'identifier'],
+        ],
+      },
+    },
+    {
+      id: 'matlab',
+      extensions: ['.m'],
+      aliases: ['MATLAB'],
+      tokenizer: {
+        root: [
+          [/%.*$/, 'comment'],
+          [/\b(?:break|case|catch|classdef|continue|else|elseif|end|for|function|global|if|otherwise|parfor|persistent|return|switch|try|while)\b/, 'keyword'],
+          [/"([^"\\]|\\.)*"|'([^'\\]|\\.)*'/, 'string'],
+          [/\b(?:true|false|NaN|Inf)\b/i, 'constant'],
+          [/\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/, 'number'],
+          [/[A-Za-z]\w*/, 'identifier'],
+        ],
+      },
+    },
+    {
+      id: 'haskell',
+      extensions: ['.hs', '.lhs'],
+      aliases: ['Haskell'],
+      tokenizer: {
+        root: [
+          [/--.*$/, 'comment'],
+          [/\{-.*-\}/, 'comment'],
+          [/\b(?:case|class|data|default|deriving|do|else|if|import|in|infix|instance|let|module|newtype|of|then|type|where)\b/, 'keyword'],
+          [/"([^"\\]|\\.)*"/, 'string'],
+          [/'(?:\\.|[^'\\])'/, 'string'],
+          [/\b(?:True|False|Nothing|Just|Left|Right)\b/, 'constant'],
+          [/\b\d+(?:\.\d+)?\b/, 'number'],
+          [/[a-z_]\w*/, 'identifier'],
+          [/[A-Z]\w*/, 'type.identifier'],
+        ],
+      },
+    },
+  ] as const;
+
+  const registered = new Set(
+    monaco.languages.getLanguages().map((language: { id: string }) => language.id),
+  );
+  for (const language of languages) {
+    if (registered.has(language.id)) continue;
+    monaco.languages.register({
+      id: language.id,
+      extensions: [...language.extensions],
+      aliases: [...language.aliases],
+    });
+    monaco.languages.setMonarchTokensProvider(language.id, {
+      tokenizer: language.tokenizer,
+    });
+  }
+}

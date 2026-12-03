@@ -1,8 +1,9 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { AlignLeft, Lightbulb, Play, Sparkles, Wrench } from 'lucide-react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { AlertCircle, AlignLeft, Clock, Lightbulb, Play, Sparkles, Wrench } from 'lucide-react';
+import { formatDuration, parseErrorLocations } from '../utils/parseErrorLocations';
 import { translateKey, useI18n, type Lang } from '../i18n';
 import { getLang, isLangId, type LangId } from '../data/languages';
-import { detectLang } from '../utils/detectLang';
+import { detectLangSmart } from '../utils/detectLang';
 import { canFormat, formatCode } from '../utils/formatCode';
 import { runAnyCode, type RunIO } from '../utils/runCode';
 import {
@@ -47,16 +48,29 @@ export default function EditorPage() {
       setUnsupportedLang(null);
       return;
     }
-    const d = detectLang(deferred);
-    if (d && !isLangId(d)) {
-      setSuggest(null);
-      setUnsupportedLang(d);
-      return;
-    }
-    setUnsupportedLang(null);
-    if (d && dismissed.current && d !== dismissed.current)
-      dismissed.current = null;
-    setSuggest(d && d !== lang && d !== dismissed.current ? d : null);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void detectLangSmart(deferred).then((detected) => {
+        if (cancelled) return;
+        if (detected && !isLangId(detected)) {
+          setSuggest(null);
+          setUnsupportedLang(detected);
+          return;
+        }
+        setUnsupportedLang(null);
+        if (detected && dismissed.current && detected !== dismissed.current)
+          dismissed.current = null;
+        setSuggest(
+          detected && detected !== lang && detected !== dismissed.current
+            ? detected
+            : null,
+        );
+      });
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [deferred, lang, auto]);
 
   const acceptSuggestion = () => {
@@ -222,6 +236,10 @@ export default function EditorPage() {
   const [showOutput, setShowOutput] = useState(false);
   const [htmlPreview, setHtmlPreview] = useState<string | null>(null);
   const [local, setLocal] = useState({ busy: false, text: '' });
+  const [runStatus, setRunStatus] = useState<'idle' | 'running' | 'success' | 'error'>('idle');
+  const [runDurationMs, setRunDurationMs] = useState<number | null>(null);
+  const [splitPercent, setSplitPercent] = useState(55);
+  const splitRef = useRef<HTMLDivElement | null>(null);
   const [askPrompt, setAskPrompt] = useState<string | null>(null);
   const [askMulti, setAskMulti] = useState(false);
   const [answer, setAnswer] = useState('');
@@ -267,9 +285,14 @@ export default function EditorPage() {
   const onRun = async () => {
     setShowOutput(true);
     setRunDiagnostic(null);
-    const detected = auto ? detectLang(code) : null;
+    setRunStatus('running');
+    setRunDurationMs(null);
+    const startedAt = performance.now();
+    const detected = auto ? await detectLangSmart(code) : null;
     if (detected && !isLangId(detected)) {
       setHtmlPreview(null);
+      setRunStatus('error');
+      setRunDurationMs(Math.round(performance.now() - startedAt));
       setLocal({
         busy: false,
         text: t('ed.unsupportedLanguage').replace(
@@ -291,6 +314,8 @@ export default function EditorPage() {
     if (runLang === 'html') {
       setLocal({ busy: false, text: '' });
       setHtmlPreview(code);
+      setRunStatus('success');
+      setRunDurationMs(Math.round(performance.now() - startedAt));
       return;
     }
     stopRef.current = null;
@@ -300,20 +325,59 @@ export default function EditorPage() {
     setLocal({ busy: true, text: '' });
     try {
       const result = await runAnyCode(code, runLang, io);
+      const elapsed = Math.round(performance.now() - startedAt);
+      setRunDurationMs(elapsed);
       if (result.error) {
         setRunDiagnostic({ code, lang: runLang, error: result.error });
+        setRunStatus('error');
+      } else if (result.timedOut) {
+        setRunStatus('error');
+      } else {
+        setRunStatus('success');
       }
       const text = result.timedOut
         ? t('ed.timeout')
         : [result.output, result.error].filter(Boolean).join('\n');
       setLocal((current) => ({ busy: false, text: current.text + text }));
     } catch (error) {
+      setRunDurationMs(Math.round(performance.now() - startedAt));
+      setRunStatus('error');
       const text = error instanceof Error ? error.message : String(error);
       setLocal((current) => ({ busy: false, text: current.text + text }));
     } finally {
       stopRef.current = null;
     }
   };
+
+  const clearOutput = () => {
+    setLocal((current) => ({ ...current, text: '' }));
+    setRunStatus('idle');
+    setRunDurationMs(null);
+    setRunDiagnostic(null);
+  };
+
+  const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const container = splitRef.current;
+    if (!container) return;
+    event.preventDefault();
+    const rect = container.getBoundingClientRect();
+    const onMove = (moveEvent: PointerEvent) => {
+      if (rect.width <= 0) return;
+      const pct = ((moveEvent.clientX - rect.left) / rect.width) * 100;
+      setSplitPercent(Math.min(72, Math.max(28, pct)));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const parsedErrors = useMemo(
+    () => (runDiagnostic?.error ? parseErrorLocations(runDiagnostic.error) : []),
+    [runDiagnostic],
+  );
 
   /* ---------- clear / toolbar ---------- */
   const clear = () => {
@@ -324,6 +388,8 @@ export default function EditorPage() {
     dismissed.current = null;
     setNotice(null);
     setShowOutput(false);
+    setRunStatus('idle');
+    setRunDurationMs(null);
     setRunDiagnostic(null);
     setHtmlPreview(null);
     setLocal({ busy: false, text: '' });
@@ -471,10 +537,12 @@ export default function EditorPage() {
       )}
 
       <div
+        ref={splitRef}
         dir="ltr"
-        className={`grid gap-4 ${showRight ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]' : ''}`}
+        style={{ '--split-left': `${splitPercent}%` } as CSSProperties}
+        className={`grid gap-4 ${showRight ? 'lg:grid-cols-[minmax(0,var(--split-left))_10px_minmax(0,1fr)] lg:gap-0' : ''}`}
       >
-        <div dir={dir} className="relative">
+        <div dir={dir} className="relative min-w-0">
           <CodePanel
             title={t('lbl.input')}
             lang={lang}
@@ -515,7 +583,53 @@ export default function EditorPage() {
         </div>
 
         {showRight && (
-          <div dir={dir} className="box-pop flex flex-col gap-4">
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            onPointerDown={startResize}
+            className="group hidden cursor-col-resize select-none items-center justify-center lg:flex"
+          >
+            <div className="h-12 w-1 rounded-full bg-line transition group-hover:bg-accent" />
+          </div>
+        )}
+
+        {showRight && (
+          <div dir={dir} className="box-pop flex min-w-0 flex-col gap-4">
+            {showOutput && (runStatus !== 'idle' || runDurationMs !== null) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`size-2 rounded-full ${
+                      runStatus === 'running'
+                        ? 'animate-pulse bg-accent'
+                        : runStatus === 'success'
+                          ? 'bg-success'
+                          : runStatus === 'error'
+                            ? 'bg-danger'
+                            : 'bg-muted'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="font-medium">
+                    {runStatus === 'running'
+                      ? t('ed.statusRunning')
+                      : runStatus === 'success'
+                        ? t('ed.statusSuccess')
+                        : runStatus === 'error'
+                          ? t('ed.statusError')
+                          : ''}
+                  </span>
+                </div>
+                {runDurationMs !== null && (
+                  <span className="inline-flex items-center gap-1.5 text-muted">
+                    <Clock className="size-3.5" aria-hidden="true" />
+                    <span>
+                      {t('ed.execTime')}: {formatDuration(runDurationMs)}
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
             {showOutput &&
               (lang === 'html' ? (
                 <HtmlPreviewPanel source={htmlPreview ?? ''} />
@@ -526,12 +640,42 @@ export default function EditorPage() {
                   value={outputText}
                   filename="output"
                   emptyTitle={t('ed.outputEmpty')}
-                  height={hasFix ? '180px' : '520px'}
+                  height={hasFix ? '180px' : parsedErrors.length > 0 ? '360px' : '520px'}
                   ext="txt"
                   editorLanguage="plaintext"
                   autoScrollToEnd
+                  onClear={clearOutput}
                 />
               ))}
+            {showOutput && parsedErrors.length > 0 && (
+              <div className="rounded-xl border border-danger/40 bg-danger/5 p-3">
+                <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-danger">
+                  <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                  <span>{t('ed.errorConsole')}</span>
+                </div>
+                <ul className="flex max-h-36 flex-col gap-1.5 overflow-y-auto text-xs">
+                  {parsedErrors.map((err, idx) => (
+                    <li
+                      key={`${err.line ?? 'x'}-${idx}`}
+                      className="flex flex-wrap items-baseline gap-2 rounded-md bg-surface/70 px-2.5 py-1.5"
+                    >
+                      {err.line !== undefined && (
+                        <span className="shrink-0 rounded bg-danger/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-danger">
+                          {err.column !== undefined
+                            ? t('ed.lineCol')
+                                .replace('{line}', String(err.line))
+                                .replace('{col}', String(err.column))
+                            : t('ed.lineOnly').replace('{line}', String(err.line))}
+                        </span>
+                      )}
+                      <span className="font-mono text-fg break-all" dir="ltr">
+                        {err.message}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {askPrompt !== null && (
               <form
                 onSubmit={(event) => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GEMINI_MODELS, runGemini } from './gemini.mjs';
+import { GEMINI_MODELS, runGemini, validateServiceRequest } from './gemini.mjs';
 
 const request = {
   action: 'generate',
@@ -61,4 +61,33 @@ test('does not retry invalid credentials against the fallback model', async () =
     (error) => error.code === 'AI_AUTH_FAILED',
   );
   assert.equal(calls, 1);
+});
+
+test('accepts each newly supported language for generation and translation', () => {
+  const languages = [
+    'assembly', 'sql', 'matlab', 'objectivec', 'perl', 'bash', 'haskell',
+    'r', 'lua', 'ruby', 'dart', 'scala', 'elixir',
+  ];
+
+  for (const language of languages) {
+    assert.equal(
+      validateServiceRequest({
+        action: 'generate',
+        prompt: 'Create a hello world program',
+        to: language,
+      }),
+      true,
+      `${language} generation`,
+    );
+    assert.equal(
+      validateServiceRequest({
+        action: 'translate',
+        code: 'hello',
+        from: 'python',
+        to: language,
+      }),
+      true,
+      `${language} translation`,
+    );
+  }
 });

@@ -4,6 +4,19 @@ export const GEMINI_MODELS = [
 ];
 
 const LANGUAGE_LABELS = {
+  assembly: 'Assembly',
+  objectivec: 'Objective-C',
+  bash: 'Bash',
+  matlab: 'MATLAB',
+  haskell: 'Haskell',
+  sql: 'SQL',
+  perl: 'Perl',
+  r: 'R',
+  lua: 'Lua',
+  ruby: 'Ruby',
+  dart: 'Dart',
+  scala: 'Scala',
+  elixir: 'Elixir',
   python: 'Python',
   cpp: 'C++',
   javascript: 'JavaScript',

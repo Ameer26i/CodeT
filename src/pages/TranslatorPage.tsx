@@ -9,7 +9,7 @@ import {
 import { AlignLeft, ArrowLeftRight, Wrench, Zap } from 'lucide-react';
 import { translateKey, useI18n } from '../i18n';
 import { getLang, isLangId, type LangId } from '../data/languages';
-import { detectLang } from '../utils/detectLang';
+import { detectLangSmart } from '../utils/detectLang';
 import { canFormat, formatCode } from '../utils/formatCode';
 import { simpleTranslate } from '../utils/simpleTranslate';
 import { useServiceAction, type Status } from '../hooks/useServiceAction';
@@ -77,16 +77,29 @@ export default function TranslatorPage() {
       setUnsupportedLang(null);
       return;
     }
-    const d = detectLang(deferred);
-    if (d && !isLangId(d)) {
-      setSuggest(null);
-      setUnsupportedLang(d);
-      return;
-    }
-    setUnsupportedLang(null);
-    if (d && dismissed.current && d !== dismissed.current)
-      dismissed.current = null;
-    setSuggest(d && d !== from && d !== dismissed.current ? d : null);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void detectLangSmart(deferred).then((detected) => {
+        if (cancelled) return;
+        if (detected && !isLangId(detected)) {
+          setSuggest(null);
+          setUnsupportedLang(detected);
+          return;
+        }
+        setUnsupportedLang(null);
+        if (detected && dismissed.current && detected !== dismissed.current)
+          dismissed.current = null;
+        setSuggest(
+          detected && detected !== from && detected !== dismissed.current
+            ? detected
+            : null,
+        );
+      });
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [deferred, from, auto]);
 
   const acceptSuggestion = () => {
@@ -216,8 +229,8 @@ export default function TranslatorPage() {
     onChange: setSource,
     onClear: clear,
   });
-  const submit = () => {
-    const detected = auto ? detectLang(source) : null;
+  const submit = async () => {
+    const detected = auto ? await detectLangSmart(source) : null;
     if (detected && !isLangId(detected)) {
       setNotice(
         t('ed.unsupportedLanguage').replace(

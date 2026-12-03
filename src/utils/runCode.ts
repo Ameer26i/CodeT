@@ -13,7 +13,7 @@ export type RunIO = {
 };
 
 const NEEDS_INPUT =
-  /\b(cin|scanf|gets|getline|fgets|getchar|Scanner|BufferedReader|readLine|readln|readline|read_line|stdin|STDIN|NewScanner|NewReader)\b|Console\.Read\w*|fmt\.Scan\w*|os\.Stdin/;
+  /\b(cin|scanf|gets|getline|fgets|getchar|Scanner|BufferedReader|readLine|readln|readline|read_line|stdin|STDIN|NewScanner|NewReader|read|getLine|get_line|input|scan)\b|Console\.Read\w*|fmt\.Scan\w*|os\.Stdin|Read-Host\b|IO\.gets\b/i;
 
 async function runRemote(
   code: string,

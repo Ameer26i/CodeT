@@ -7,13 +7,14 @@
     "dev": "vite",
     "dev:api": "node server/index.mjs",
     "start:api": "node server/index.mjs",
-    "test:api": "node --test server/gemini.test.mjs server/runCode.test.mjs",
+    "test:api": "node --test server/apiHandler.test.mjs server/gemini.test.mjs server/runCode.test.mjs",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
+    "@vscode/vscode-languagedetection": "^1.0.23",
     "@wasm-fmt/clang-format": "^23.1.6",
     "@wasm-fmt/ruff_fmt": "^0.15.20",
     "lenis": "^1.3.30",

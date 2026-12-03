@@ -564,14 +564,14 @@ export default function HomePage() {
       >
         <div
           ref={langRef}
-          dir={dir}
+          dir="ltr"
           className={switching ? 'pointer-events-none' : ''}
         >
           <LanguageToggle target={labelLang} onToggle={switchLanguage} />
         </div>
         <div
           ref={themeRef}
-          dir={dir}
+          dir="ltr"
           className={switching ? 'pointer-events-none' : ''}
         >
           <ThemeToggle />

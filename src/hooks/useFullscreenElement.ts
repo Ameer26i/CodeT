@@ -1,26 +1,59 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+const EXIT_DURATION_MS = 240;
 
 export function useFullscreenElement<T extends HTMLElement>() {
   const elementRef = useRef<T>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  const closeFullscreen = useCallback(() => {
+    if (!isFullscreen || isClosing) return;
+    setIsClosing(true);
+    timerRef.current = window.setTimeout(() => {
+      setIsFullscreen(false);
+      setIsClosing(false);
+      timerRef.current = null;
+    }, EXIT_DURATION_MS);
+  }, [isFullscreen, isClosing]);
 
   useEffect(() => {
-    const syncFullscreen = () =>
-      setIsFullscreen(document.fullscreenElement === elementRef.current);
-    document.addEventListener('fullscreenchange', syncFullscreen);
-    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
   }, []);
 
-  const toggleFullscreen = async () => {
-    const element = elementRef.current;
-    if (!element) return;
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeFullscreen();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen, closeFullscreen]);
 
-    if (document.fullscreenElement === element) {
-      await document.exitFullscreen();
+  const toggleFullscreen = () => {
+    if (isFullscreen) {
+      closeFullscreen();
     } else {
-      await element.requestFullscreen();
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      setIsClosing(false);
+      setIsFullscreen(true);
     }
   };
 
-  return { elementRef, isFullscreen, toggleFullscreen };
+  return { elementRef, isFullscreen, isClosing, toggleFullscreen };
 }

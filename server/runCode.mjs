@@ -1,10 +1,10 @@
-const BASE = (process.env.JUDGE0_URL || 'https://ce.judge0.com').replace(/\/$/, '');
+const judge0Base = () => (process.env.JUDGE0_URL || 'https://ce.judge0.com').replace(/\/$/, '');
 
-function headers() {
+function headers(base) {
     const h = { 'Content-Type': 'application/json' };
     if (process.env.JUDGE0_RAPIDAPI_KEY) {
         h['X-RapidAPI-Key'] = process.env.JUDGE0_RAPIDAPI_KEY;
-        h['X-RapidAPI-Host'] = new URL(BASE).host;
+        h['X-RapidAPI-Host'] = new URL(base).host;
     } else if (process.env.JUDGE0_AUTH_TOKEN) {
         h['X-Auth-Token'] = process.env.JUDGE0_AUTH_TOKEN;
     }
@@ -12,6 +12,19 @@ function headers() {
 }
 
 const NAMES = {
+    assembly: /^Assembly \(/,
+    sql: /^(?:SQLite|SQL) \(/i,
+    matlab: /^(?:MATLAB|Octave) \(/i,
+    objectivec: /^Objective-C \(/i,
+    perl: /^Perl \(/,
+    bash: /^Bash \(/i,
+    haskell: /^Haskell \(/,
+    r: /^R \(/,
+    lua: /^Lua \(/,
+    ruby: /^Ruby \(/,
+    dart: /^Dart \(/,
+    scala: /^Scala \(/,
+    elixir: /^Elixir \(/,
     c: /^C \(GCC/,
     cpp: /^C\+\+ \(GCC/,
     java: /^Java \(/,
@@ -25,11 +38,13 @@ const NAMES = {
 };
 
 let languagesCache = null;
-async function languages() {
-    if (!languagesCache) {
-        const r = await fetch(`${BASE}/languages`, { headers: headers() });
+let languagesCacheBase = '';
+async function languages(base) {
+    if (!languagesCache || languagesCacheBase !== base) {
+        const r = await fetch(`${base}/languages`, { headers: headers(base) });
         if (!r.ok) throw new Error(`Judge0 /languages: HTTP ${r.status}`);
         languagesCache = await r.json();
+        languagesCacheBase = base;
     }
     return languagesCache;
 }
@@ -37,7 +52,7 @@ async function languages() {
 const b64 = (s) => Buffer.from(s ?? '', 'utf8').toString('base64');
 const unb64 = (s) => (s ? Buffer.from(s, 'base64').toString('utf8') : '');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const KOTLIN_JVM_STARTUP_WARNINGS = [
+const JVM_STARTUP_WARNINGS = [
     /^WARNING: A restricted method in java\.lang\.System has been called$/,
     /^WARNING: java\.lang\.System::load has been called by .+$/,
     /^WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module$/,
@@ -48,10 +63,28 @@ const KOTLIN_JVM_STARTUP_WARNINGS = [
     /^WARNING: sun\.misc\.Unsafe::objectFieldOffset will be removed in a future release$/,
 ];
 
-function stripKotlinJvmStartupWarnings(text) {
+function stripJvmStartupWarnings(text) {
     return text
         .split(/\r?\n/)
-        .filter((line) => !KOTLIN_JVM_STARTUP_WARNINGS.some((pattern) => pattern.test(line)))
+        .filter((line) => !JVM_STARTUP_WARNINGS.some((pattern) => pattern.test(line)))
+        .join('\n')
+        .trim();
+}
+
+const DART_COMPILER_INFO = [
+    /^Info: Compiling with sound null safety\.$/,
+    /^Generated: \/.+$/,
+];
+
+const HASKELL_COMPILER_INFO = [
+    /^\[\d+\s+of\s+\d+\]\s+Compiling\s+.+$/,
+    /^Linking\s+.+\.\.\.$/,
+];
+
+function stripLines(text, patterns) {
+    return text
+        .split(/\r?\n/)
+        .filter((line) => !patterns.some((pattern) => pattern.test(line)))
         .join('\n')
         .trim();
 }
@@ -71,23 +104,131 @@ export function prepareJava(code) {
     return code.replace(new RegExp(`\\b${name}\\b`, 'g'), 'Main');
 }
 
+const PISTON_NAMES = {
+    assembly: ['nasm', 'nasm64'],
+    sql: ['sqlite3'],
+    matlab: ['octave'],
+    objectivec: ['objectivec'],
+    perl: ['perl'],
+    bash: ['bash'],
+    haskell: ['haskell'],
+    r: ['rscript'],
+    lua: ['lua'],
+    ruby: ['ruby'],
+    dart: ['dart'],
+    scala: ['scala'],
+    elixir: ['elixir'],
+    c: ['c'],
+    cpp: ['c++'],
+    java: ['java'],
+    csharp: ['csharp', 'csharp.net'],
+    cs: ['csharp', 'csharp.net'],
+    go: ['go'],
+    rust: ['rust'],
+    kotlin: ['kotlin'],
+    swift: ['swift'],
+    php: ['php'],
+};
+
+let pistonRuntimesCache = null;
+let pistonRuntimesBase = '';
+async function pistonRuntimes(pistonUrl) {
+    if (!pistonRuntimesCache || pistonRuntimesBase !== pistonUrl) {
+        const r = await fetch(`${pistonUrl}/api/v2/runtimes`);
+        if (!r.ok) throw new Error(`Piston /api/v2/runtimes: HTTP ${r.status}`);
+        pistonRuntimesCache = await r.json();
+        pistonRuntimesBase = pistonUrl;
+    }
+    return pistonRuntimesCache;
+}
+
+function filterDiagnostics(lang, diagnostics) {
+    if (lang === 'kotlin' || lang === 'scala') {
+        return stripJvmStartupWarnings(diagnostics);
+    }
+    if (lang === 'dart') {
+        return stripLines(diagnostics, DART_COMPILER_INFO);
+    }
+    if (lang === 'haskell') {
+        return stripLines(diagnostics, HASKELL_COMPILER_INFO);
+    }
+    return diagnostics;
+}
+
+async function runWithPiston({ pistonUrl, code, lang, stdin }) {
+    const candidates = PISTON_NAMES[lang];
+    if (!candidates) return null;
+
+    const runtimes = await pistonRuntimes(pistonUrl);
+    const runtime = candidates
+        .map((name) => runtimes.find((rt) => rt.language === name || rt.aliases?.includes(name)))
+        .find(Boolean);
+    if (!runtime) return null;
+
+    const res = await fetch(`${pistonUrl}/api/v2/execute`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            language: runtime.language,
+            version: runtime.version,
+            files: [{ content: lang === 'java' ? prepareJava(code) : code }],
+            stdin,
+        }),
+    });
+    if (!res.ok) {
+        return { status: 502, body: { error: `Piston error: HTTP ${res.status}` } };
+    }
+    const data = await res.json();
+    const diagnostics = [
+        data.compile?.stdout,
+        data.compile?.stderr,
+        data.run?.stderr,
+        data.message,
+    ]
+        .filter(Boolean)
+        .join('\n');
+    const error = filterDiagnostics(lang, diagnostics);
+    return {
+        status: 200,
+        body: {
+            output: data.run?.stdout ?? '',
+            error: error || undefined,
+            timedOut: data.run?.signal === 'SIGKILL',
+        },
+    };
+}
+
 export async function runCode({ code, lang, stdin = '' }) {
+    const normalizedCode = code.replace(/\r\n?/g, '\n');
+    const normalizedStdin = stdin.replace(/\r\n?/g, '\n');
+
     const re = NAMES[lang];
     if (!re) return { status: 400, body: { error: `Unsupported language: ${lang}` } };
 
-    const list = await languages();
+    const base = judge0Base();
+    const list = await languages(base);
     const match = list.filter((l) => re.test(l.name)).sort((a, b) => b.id - a.id)[0];
     if (!match) {
+        const pistonUrl = (process.env.PISTON_URL || '').replace(/\/$/, '');
+        if (pistonUrl) {
+            const pistonResult = await runWithPiston({
+                pistonUrl,
+                code: normalizedCode,
+                lang,
+                stdin: normalizedStdin,
+            });
+            if (pistonResult) return pistonResult;
+        }
         return { status: 400, body: { error: `No ${lang} runtime on this Judge0 server` } };
     }
 
-    const created = await fetch(`${BASE}/submissions?base64_encoded=true&wait=false`, {
+    const created = await fetch(`${base}/submissions?base64_encoded=true&wait=false`, {
         method: 'POST',
-        headers: headers(),
+        headers: headers(base),
         body: JSON.stringify({
             language_id: match.id,
-            source_code: b64(lang === 'java' ? prepareJava(code) : code),
-            stdin: b64(stdin),
+            source_code: b64(lang === 'java' ? prepareJava(normalizedCode) : normalizedCode),
+            stdin: b64(normalizedStdin),
         }),
     });
     if (created.status === 429) {
@@ -104,8 +245,8 @@ export async function runCode({ code, lang, stdin = '' }) {
     for (let i = 0; i < maxPolls; i++) {
         await sleep(pollInterval);
         const r = await fetch(
-            `${BASE}/submissions/${token}?base64_encoded=true&fields=${fields}`,
-            { headers: headers() },
+            `${base}/submissions/${token}?base64_encoded=true&fields=${fields}`,
+            { headers: headers(base) },
         );
         if (!r.ok) continue;
         const s = await r.json();
@@ -118,8 +259,8 @@ export async function runCode({ code, lang, stdin = '' }) {
         ]
             .filter(Boolean)
             .join('\n');
-        const error =
-            (lang === 'kotlin' ? stripKotlinJvmStartupWarnings(diagnostics) : diagnostics)
+        const filteredDiagnostics = filterDiagnostics(lang, diagnostics);
+        const error = filteredDiagnostics
             || (s.status.id !== 3 ? s.status.description : '');
         return {
             status: 200,

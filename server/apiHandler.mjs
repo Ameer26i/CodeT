@@ -4,10 +4,12 @@ import {
   runGemini,
   validateServiceRequest,
 } from './gemini.mjs';
+import { detectLanguage } from './languageDetection.mjs';
 import { runCode } from './runCode.mjs';
 
 const maxBodyBytes = 256 * 1024;
 const rateLimit = 30;
+const detectionRateLimit = 120;
 const rateWindowMs = 60_000;
 
 export function createApiHandler({
@@ -15,6 +17,7 @@ export function createApiHandler({
   trustProxy = process.env.TRUST_PROXY === 'true',
 } = {}) {
   const requestsByIp = new Map();
+  const detectionRequestsByIp = new Map();
 
   function sendJson(response, status, body) {
     response.writeHead(status, {
@@ -35,17 +38,17 @@ export function createApiHandler({
     return request.socket.remoteAddress ?? 'unknown';
   }
 
-  function isRateLimited(ip) {
+  function isRateLimited(ip, requestMap = requestsByIp, limit = rateLimit) {
     const now = Date.now();
-    const recent = (requestsByIp.get(ip) ?? []).filter(
+    const recent = (requestMap.get(ip) ?? []).filter(
       (timestamp) => now - timestamp < rateWindowMs,
     );
-    if (recent.length >= rateLimit) {
-      requestsByIp.set(ip, recent);
+    if (recent.length >= limit) {
+      requestMap.set(ip, recent);
       return true;
     }
     recent.push(now);
-    requestsByIp.set(ip, recent);
+    requestMap.set(ip, recent);
     return false;
   }
 
@@ -89,6 +92,29 @@ export function createApiHandler({
         configured: Boolean(apiKey),
         models: GEMINI_MODELS,
       });
+      return;
+    }
+
+    if (url.pathname === '/api/detect-language' && request.method === 'POST') {
+      if (isRateLimited(clientIp(request), detectionRequestsByIp, detectionRateLimit)) {
+        sendJson(response, 429, { error: 'Too many detection requests.' });
+        return;
+      }
+      try {
+        const { code } = (await readJson(request)) ?? {};
+        if (typeof code !== 'string' || code.trim().length < 20 || code.length > 100_000) {
+          sendJson(response, 400, { error: 'Invalid request.' });
+          return;
+        }
+        sendJson(response, 200, { language: await detectLanguage(code) });
+      } catch (error) {
+        if (error instanceof GeminiServiceError) {
+          sendJson(response, error.status, { error: 'Invalid request.' });
+          return;
+        }
+        console.error('Local language detection failed unexpectedly.');
+        sendJson(response, 500, { error: 'Language detection failed.' });
+      }
       return;
     }
 

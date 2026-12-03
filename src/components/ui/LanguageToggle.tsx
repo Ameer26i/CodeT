@@ -17,6 +17,7 @@ export function LanguageToggle({ target, onToggle }: LanguageToggleProps) {
       onClick={() => (onToggle ? onToggle() : setLang(fallback))}
       aria-label={t('toggle.lang')}
       title={t('toggle.lang')}
+      dir="ltr"
       className="inline-flex h-9 items-center rounded-lg border border-line px-2.5 text-sm font-medium text-muted transition hover:bg-page hover:text-fg"
     >
       <span lang={next}>

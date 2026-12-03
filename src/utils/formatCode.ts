@@ -10,10 +10,16 @@ const PARSERS: Partial<Record<LangId, Parser>> = {
 };
 
 // لغات C/C++ تنتنسق بـ clang-format (Prettier ما يدعمها)
-const CLANG: LangId[] = ['cpp'];
+const CLANG_FILENAMES: Partial<Record<LangId, string>> = {
+  c: 'main.c',
+  cpp: 'main.cpp',
+  objectivec: 'main.m',
+};
 
 export const canFormat = (lang: LangId): boolean =>
-  PARSERS[lang] !== undefined || CLANG.includes(lang) || lang === 'python';
+  PARSERS[lang] !== undefined ||
+  CLANG_FILENAMES[lang] !== undefined ||
+  lang === 'python';
 
 let ruffReady: Promise<typeof import('@wasm-fmt/ruff_fmt/vite')> | null = null;
 function loadRuff() {
@@ -96,9 +102,10 @@ export async function formatCode(code: string, lang: LangId): Promise<string> {
     }
     throw new Error('Could not fix indentation');
   }
-  if (CLANG.includes(lang)) {
+  const filename = CLANG_FILENAMES[lang];
+  if (filename) {
     const clang = await loadClang();
-    return clang.format(code, 'main.cpp', 'Google');
+    return clang.format(code, filename, 'Google');
   }
   const parser = PARSERS[lang];
   if (!parser) throw new Error(`Prettier does not support ${lang}`);

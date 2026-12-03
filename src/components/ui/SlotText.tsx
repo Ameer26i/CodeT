@@ -9,6 +9,9 @@ type SlotTextProps = {
 
 const LINE = '1.5em';
 
+// اتجاه السطر يتحدد من كلمته نفسها مو من اتجاه الصفحة
+const dirOf = (text: string) => (/[\u0600-\u06FF]/.test(text) ? 'rtl' : 'ltr');
+
 export function SlotText({
   value,
   adornment,
@@ -83,6 +86,7 @@ export function SlotText({
       <span
         ref={measureRef}
         aria-hidden
+        dir={dirOf(value)}
         style={{
           position: 'absolute',
           display: 'inline-flex',
@@ -100,6 +104,7 @@ export function SlotText({
         {reel.map((word, index) => (
           <span
             key={index}
+            dir={dirOf(word)}
             style={{
               display: 'flex',
               alignItems: 'center',

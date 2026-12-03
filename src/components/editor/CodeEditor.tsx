@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react';
 import { useTheme } from '../../theme/ThemeContext';
-import { defineMonacoThemes } from '../../theme/monacoThemes';
+import { defineMonacoLanguages, defineMonacoThemes } from '../../theme/monacoThemes';
 import { LoadingState } from '../feedback/States';
 
-const beforeMount: BeforeMount = (monaco) => defineMonacoThemes(monaco);
+const beforeMount: BeforeMount = (monaco) => {
+  defineMonacoThemes(monaco);
+  defineMonacoLanguages(monaco);
+};
 
 interface Props { value: string; onChange?: (v: string) => void; language: string; readOnly?: boolean; ariaLabel: string; autoScrollToEnd?: boolean }
 

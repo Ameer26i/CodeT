@@ -1,6 +1,110 @@
 import type { LangId } from './languages';
 
 export const SAMPLES: Record<LangId, string> = {
+  assembly: `section .data
+    msg db "Hello, world!", 10
+    len equ $ - msg
+
+section .text
+    global _start
+
+_start:
+    mov rax, 1
+    mov rdi, 1
+    mov rsi, msg
+    mov rdx, len
+    syscall
+
+    mov rax, 60
+    xor rdi, rdi
+    syscall
+`,
+  sql: `SELECT 'Hello, world!' AS message;
+`,
+  matlab: `n = 5;
+result = 1;
+for i = 1:n
+    result = result * i;
+end
+
+disp(result)
+`,
+  objectivec: `#import <stdio.h>
+
+int main(void) {
+    puts("Hello, world!");
+    return 0;
+}
+`,
+  perl: `sub factorial {
+    my ($n) = @_;
+    return $n <= 1 ? 1 : $n * factorial($n - 1);
+}
+
+print factorial(5), "\\n";
+`,
+  bash: `factorial() {
+  local n=$1
+  if (( n <= 1 )); then
+    echo 1
+  else
+    echo $(( n * $(factorial "$((n - 1))") ))
+  fi
+}
+
+factorial 5
+`,
+  haskell: `factorial :: Integer -> Integer
+factorial n
+    | n <= 1 = 1
+    | otherwise = n * factorial (n - 1)
+
+main :: IO ()
+main = print (factorial 5)
+`,
+  r: `factorial <- function(n) {
+  if (n <= 1) 1 else n * factorial(n - 1)
+}
+
+print(factorial(5))
+`,
+  lua: `local function factorial(n)
+    if n <= 1 then
+        return 1
+    end
+    return n * factorial(n - 1)
+end
+
+print(factorial(5))
+`,
+  ruby: `def factorial(n)
+  n <= 1 ? 1 : n * factorial(n - 1)
+end
+
+puts factorial(5)
+`,
+  dart: `int factorial(int n) =>
+    n <= 1 ? 1 : n * factorial(n - 1);
+
+void main() {
+  print(factorial(5));
+}
+`,
+  scala: `object Main {
+  def factorial(n: Int): Int =
+    if (n <= 1) 1 else n * factorial(n - 1)
+
+  def main(args: Array[String]): Unit =
+    println(factorial(5))
+}
+`,
+  elixir: `defmodule Main do
+  def factorial(n) when n <= 1, do: 1
+  def factorial(n), do: n * factorial(n - 1)
+end
+
+IO.puts(Main.factorial(5))
+`,
   python: `def factorial(n):
     return 1 if n <= 1 else n * factorial(n - 1)
 
