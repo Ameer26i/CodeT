@@ -2,6 +2,7 @@ import { LANGUAGES, getLang, type LangId } from '../../data/languages';
 import { CustomSelect, type SelectOption } from '../ui/CustomSelect';
 
 export function LangBadge({ id }: { id: LangId }) {
+  if (id === 'cpp' || id === 'html') return null;
   const l = getLang(id);
   return (
     <span aria-hidden className="inline-flex h-6 min-w-7 items-center justify-center rounded bg-line px-1 text-[11px] font-bold text-fg">

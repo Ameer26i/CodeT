@@ -30,7 +30,12 @@ export function HtmlPreviewPanel({ source }: { source: string }) {
       ref={elementRef}
       className={`overflow-hidden rounded-xl border border-line bg-surface ${isFullscreen ? 'flex h-dvh w-screen flex-col' : ''}`}
     >
-      <EditorToolbar title={title} lang="html" actions={actions} />
+      <EditorToolbar
+        title={title}
+        lang="html"
+        actions={actions}
+        showLanguage={false}
+      />
       <iframe
         title={title}
         sandbox="allow-scripts"

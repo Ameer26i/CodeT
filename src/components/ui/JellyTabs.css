@@ -1,0 +1,102 @@
+.jelly-tabs {
+  --jr-chip: transparent;
+  --jr-active: #c6f432;
+  --jr-text: #71717a;
+  --jr-active-text: #18181b;
+  --jr-pad-x: 16px;
+  --jr-pad-y: 6px;
+  --jr-radius: 9px;
+  --jr-height: 32px;
+  --jr-font: 13px;
+  --jr-ease: cubic-bezier(0.23, 1, 0.32, 1);
+
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 2.5rem);
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: var(--jr-pad-y) var(--jr-pad-x);
+  user-select: none;
+  -webkit-user-select: none;
+  scrollbar-width: none;
+}
+
+.jelly-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.jelly-tabs__chip {
+  position: relative;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+  transform-origin: 50% 50%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.jelly-tabs__chip:focus-visible .jelly-tabs__skin {
+  outline: 2px solid var(--jr-active);
+  outline-offset: 3px;
+}
+
+.jelly-tabs__skin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  height: var(--jr-height);
+  padding: 0 12px;
+  border-radius: var(--jr-radius);
+  overflow: hidden;
+  background: var(--jr-chip);
+  color: var(--jr-text);
+  font-size: var(--jr-font);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.jelly-tabs__skin::before {
+  position: absolute;
+  inset: 0;
+  background: var(--jr-text);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .jelly-tabs__chip[data-on='false']:hover .jelly-tabs__skin::before {
+    opacity: 0.11;
+  }
+}
+
+.jelly-tabs__chip[data-on='true'] .jelly-tabs__skin {
+  background: var(--jr-active);
+  color: var(--jr-active-text);
+}
+
+.jelly-tabs__icon {
+  display: inline-flex;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jelly-tabs__chip .jelly-tabs__skin {
+    transition: none;
+  }
+}

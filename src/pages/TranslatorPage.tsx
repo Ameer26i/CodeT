@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { AlignLeft, ArrowLeftRight, Wrench, Zap } from 'lucide-react';
 import { translateKey, useI18n } from '../i18n';
-import { getLang, type LangId } from '../data/languages';
+import { getLang, isLangId, type LangId } from '../data/languages';
 import { detectLang } from '../utils/detectLang';
 import { canFormat, formatCode } from '../utils/formatCode';
 import { simpleTranslate } from '../utils/simpleTranslate';
@@ -67,15 +67,23 @@ export default function TranslatorPage() {
   /* ---------- auto-detect: suggest, never switch silently ---------- */
   const [auto, setAuto] = useState(true); // false once the user picks the source language by hand
   const [suggest, setSuggest] = useState<LangId | null>(null);
+  const [unsupportedLang, setUnsupportedLang] = useState<string | null>(null);
   const dismissed = useRef<LangId | null>(null);
   const deferred = useDeferredValue(source);
 
   useEffect(() => {
     if (!auto) {
       setSuggest(null);
+      setUnsupportedLang(null);
       return;
     }
     const d = detectLang(deferred);
+    if (d && !isLangId(d)) {
+      setSuggest(null);
+      setUnsupportedLang(d);
+      return;
+    }
+    setUnsupportedLang(null);
     if (d && dismissed.current && d !== dismissed.current)
       dismissed.current = null;
     setSuggest(d && d !== from && d !== dismissed.current ? d : null);
@@ -95,6 +103,7 @@ export default function TranslatorPage() {
     setFrom(l);
     setAuto(false);
     setSuggest(null);
+    setUnsupportedLang(null);
   };
 
   /* ---------- Prettier ---------- */
@@ -115,7 +124,7 @@ export default function TranslatorPage() {
       setNotice(null);
       return out;
     } catch (e) {
-      console.warn('format failed:', e);
+      if (!silent) console.warn('format failed:', e);
       if (!silent) setNotice(t('ed.fmtError'));
       return null;
     }
@@ -186,6 +195,7 @@ export default function TranslatorPage() {
     setSource('');
     setAuto(true);
     setSuggest(null);
+    setUnsupportedLang(null);
     dismissed.current = null;
     setNotice(null);
     setAiFor(null);
@@ -207,6 +217,16 @@ export default function TranslatorPage() {
     onClear: clear,
   });
   const submit = () => {
+    const detected = auto ? detectLang(source) : null;
+    if (detected && !isLangId(detected)) {
+      setNotice(
+        t('ed.unsupportedLanguage').replace(
+          '{language}',
+          detected.toUpperCase(),
+        ),
+      );
+      return;
+    }
     setAiFor(key);
     void run({ action: 'translate', code: source, from, to });
   };
@@ -273,6 +293,32 @@ export default function TranslatorPage() {
             {t('ed.useAuto')}
           </button>
         )}
+        {suggest && (
+          <div
+            role="status"
+            className="flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-sm"
+          >
+            <span>
+              {t('ed.looksLike')}{' '}
+              <strong dir="ltr">{getLang(suggest).label}</strong>.{' '}
+              {t('ed.switchQ')}
+            </span>
+            <button
+              type="button"
+              onClick={acceptSuggestion}
+              className="rounded-md bg-accent px-2 py-1 text-xs font-medium text-accent-fg transition hover:opacity-90"
+            >
+              {t('ed.switch')}
+            </button>
+            <button
+              type="button"
+              onClick={keepCurrent}
+              className="rounded-md px-2 py-1 text-xs font-medium text-muted transition hover:bg-line hover:text-fg"
+            >
+              {t('ed.keep')}
+            </button>
+          </div>
+        )}
         <button
           type="button"
           onClick={swap}
@@ -301,30 +347,15 @@ export default function TranslatorPage() {
             onClick={submit}
           />
         </div>
-        {suggest && (
+        {unsupportedLang && (
           <div
             role="status"
-            className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-sm"
+            className="w-full rounded-lg border border-warning/40 bg-warning/10 px-3 py-1.5 text-sm"
           >
-            <span>
-              {t('ed.looksLike')}{' '}
-              <strong dir="ltr">{getLang(suggest).label}</strong>.{' '}
-              {t('ed.switchQ')}
-            </span>
-            <button
-              type="button"
-              onClick={acceptSuggestion}
-              className="rounded-md bg-accent px-2 py-1 text-xs font-medium text-accent-fg transition hover:opacity-90"
-            >
-              {t('ed.switch')}
-            </button>
-            <button
-              type="button"
-              onClick={keepCurrent}
-              className="rounded-md px-2 py-1 text-xs font-medium text-muted transition hover:bg-line hover:text-fg"
-            >
-              {t('ed.keep')}
-            </button>
+            {t('ed.unsupportedLanguage').replace(
+              '{language}',
+              unsupportedLang.toUpperCase(),
+            )}
           </div>
         )}
       </div>

@@ -19,4 +19,7 @@ export const LANGUAGES: ProgLang[] = [
   { id: 'swift', label: 'Swift', ext: 'swift', badge: 'Sw', comment: '//' },
 ];
 
+export const isLangId = (id: string): id is LangId =>
+  LANGUAGES.some((language) => language.id === id);
+
 export const getLang = (id: LangId): ProgLang => LANGUAGES.find((l) => l.id === id) ?? LANGUAGES[0];

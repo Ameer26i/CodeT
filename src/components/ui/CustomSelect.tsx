@@ -67,14 +67,15 @@ export function CustomSelect<T extends string>({
     const above = rect.top - 12;
     const openUp = below < 180 && above > below;
     const maxHeight = Math.max(120, Math.min(260, openUp ? above : below));
+    const width = Math.min(160, window.innerWidth - 16);
     const left = Math.max(
       8,
-      Math.min(rect.left, window.innerWidth - rect.width - 8),
+      Math.min(rect.left, window.innerWidth - width - 8),
     );
 
     setPosition({
       left,
-      width: rect.width,
+      width,
       maxHeight,
       top: openUp ? rect.top - maxHeight - 6 : rect.bottom + 6,
     });
@@ -208,7 +209,7 @@ export function CustomSelect<T extends string>({
               maxHeight: position.maxHeight,
               zIndex: 10030,
             }}
-            className="custom-select-listbox overflow-y-auto overscroll-contain rounded-lg border border-line bg-surface p-1 text-sm outline-none"
+            className="custom-select-listbox overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border border-line bg-surface p-1 text-sm outline-none"
           >
             {options.map((option, index) => {
               const isSelected = option.value === value;
@@ -221,7 +222,7 @@ export function CustomSelect<T extends string>({
                   aria-selected={isSelected}
                   onMouseMove={() => setActiveIndex(index)}
                   onClick={() => selectOption(option)}
-                  className={`cursor-pointer rounded-md px-3 py-2 transition-colors ${
+                  className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-2 transition-colors ${
                     isSelected
                       ? 'bg-accent/20 text-fg'
                       : isActive

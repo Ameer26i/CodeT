@@ -21,6 +21,7 @@ import { LanguageToggle } from '../components/ui/LanguageToggle';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import SpecularButton from '../components/ui/SpecularButton';
 import { TypewriterGradient } from '../components/ui/TypewriterGradient';
+import { JellyTabs } from '../components/ui/JellyTabs';
 
 // Neutral ramp that ends in the accent, so the lime stays a small highlight (60-30-10).
 const DARK_COLORS = ['#303136', '#A1A1AA', '#F5F5F5', '#C6F432'];
@@ -510,27 +511,22 @@ export default function HomePage() {
                 aria-hidden
                 className="absolute inset-0 -z-10 bg-surface/95"
               />
-              <div
-                role="tablist"
-                className="flex flex-wrap items-center gap-2 border-b border-black/10 p-2 dark:border-white/10"
-              >
-                {TABS.map(({ id, Icon, en, ar }) => (
-                  <button
-                    key={id}
-                    role="tab"
-                    aria-selected={tab === id}
-                    onClick={() => setTab(id)}
-                    className={
-                      'inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition ' +
-                      (tab === id
-                        ? 'bg-accent text-accent-fg'
-                        : 'text-zinc-500 hover:bg-black/5 dark:hover:bg-white/10')
-                    }
-                  >
-                    <Icon className="size-4" aria-hidden />
-                    {dir === 'rtl' ? ar : en}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2 border-b border-black/10 p-2 dark:border-white/10">
+                <JellyTabs<TabId>
+                  items={TABS.map(({ id, Icon, en, ar }) => ({
+                    value: id,
+                    label: dir === 'rtl' ? ar : en,
+                    icon: <Icon className="size-4" />,
+                  }))}
+                  value={tab}
+                  onChange={setTab}
+                  ariaLabel={t('home.tabs')}
+                  dir={dir}
+                  chipColor="transparent"
+                  activeColor={theme === 'dark' ? '#C6F432' : '#A8D927'}
+                  textColor={theme === 'dark' ? '#A1A1AA' : '#71717A'}
+                  activeTextColor="#18181B"
+                />
                 <button
                   onClick={close}
                   aria-label="Close"

@@ -1,25 +1,70 @@
-import type { LucideIcon } from 'lucide-react';
+import { LoaderCircle, Play, type LucideIcon } from 'lucide-react';
 import { getLang, type LangId } from '../../data/languages';
 import { LangBadge } from '../language/LanguageSelector';
 
-export interface ToolbarAction { key: string; label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean; tone?: 'success'; active?: boolean }
+export interface ToolbarAction {
+  key: string;
+  label: string;
+  icon: LucideIcon;
+  onClick: () => void;
+  disabled?: boolean;
+  tone?: 'success';
+  active?: boolean;
+  loading?: boolean;
+}
 
-export function EditorToolbar({ title, lang, actions }: { title: string; lang: LangId; actions: ToolbarAction[] }) {
+export function EditorToolbar({
+  title,
+  lang,
+  actions,
+  showLanguage = true,
+}: {
+  title: string;
+  lang: LangId;
+  actions: ToolbarAction[];
+  showLanguage?: boolean;
+}) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
       <div className="flex items-center gap-2">
         <h2 className="text-sm font-semibold">{title}</h2>
-        <span className="inline-flex items-center gap-1.5" dir="ltr">
-          <LangBadge id={lang} />
-          <span className="text-xs text-muted">{getLang(lang).label}</span>
-        </span>
+        {showLanguage && (
+          <span className="inline-flex items-center gap-1.5" dir="ltr">
+            <LangBadge id={lang} />
+            <span className="text-xs text-muted">{getLang(lang).label}</span>
+          </span>
+        )}
       </div>
       <div className="flex items-center gap-1">
-        {actions.map(({ key, label, icon: Icon, onClick, disabled, tone, active }) => (
-          <button key={key} type="button" onClick={onClick} disabled={disabled} aria-pressed={active}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition hover:bg-line hover:text-fg disabled:pointer-events-none disabled:opacity-40 ${active ? 'bg-line text-fg' : 'text-muted'}`}>
-            <Icon className={`size-3.5 ${tone === 'success' ? 'text-success' : ''}`} aria-hidden />
-            {label}
+        {actions.map(({ key, label, icon: Icon, onClick, disabled, tone, active, loading }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={onClick}
+            disabled={disabled}
+            aria-pressed={active}
+            aria-busy={loading || undefined}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition hover:bg-line hover:text-fg disabled:pointer-events-none disabled:opacity-40 ${active ? 'bg-line text-fg' : 'text-muted'}`}
+          >
+            {loading ? (
+              <span className="relative size-4 shrink-0" aria-hidden="true">
+                <LoaderCircle className="absolute inset-0 size-4 animate-spin text-success motion-reduce:animate-none" />
+                <Play className="absolute left-1/2 top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 fill-current text-success" />
+              </span>
+            ) : (
+              <Icon
+                className={`size-3.5 ${tone === 'success' ? 'text-success' : ''}`}
+                aria-hidden="true"
+              />
+            )}
+            <span>{label}</span>
+            {loading && (
+              <span className="run-loading-dots" aria-hidden="true">
+                <span className="run-loading-dot" />
+                <span className="run-loading-dot" />
+                <span className="run-loading-dot" />
+              </span>
+            )}
           </button>
         ))}
       </div>

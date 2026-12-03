@@ -1,10 +1,20 @@
-import { useDeferredValue, useEffect, useRef, useState } from 'react';
-import { AlignLeft, Lightbulb, Play, Wrench } from 'lucide-react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { AlignLeft, Lightbulb, Play, Sparkles, Wrench } from 'lucide-react';
 import { translateKey, useI18n, type Lang } from '../i18n';
-import { getLang, type LangId } from '../data/languages';
+import { getLang, isLangId, type LangId } from '../data/languages';
 import { detectLang } from '../utils/detectLang';
 import { canFormat, formatCode } from '../utils/formatCode';
 import { runAnyCode, type RunIO } from '../utils/runCode';
+import {
+  analyzeCode,
+  applySuggestion,
+  getExecutionSuggestion,
+  getSuggestions,
+  getTips,
+  type Issue,
+  type Suggestion,
+  type UiLang,
+} from '../utils/analyzeCode';
 import { useServiceAction } from '../hooks/useServiceAction';
 import { useSourceActions } from '../hooks/useSourceActions';
 import { LanguageSelector } from '../components/language/LanguageSelector';
@@ -13,26 +23,37 @@ import { ResultPanel } from '../components/editor/ResultPanel';
 import { ExplanationPanel } from '../components/editor/ExplanationPanel';
 import { ExplainDrawer } from '../components/editor/ExplainDrawer';
 import { HtmlPreviewPanel } from '../components/editor/HtmlPreviewPanel';
+import { SuggestionsPanel } from '../components/editor/SuggestionsPanel';
 import type { ToolbarAction } from '../components/editor/EditorToolbar';
 import { ErrorMessage } from '../components/feedback/States';
 import { PageHeader } from '../components/ui/PageHeader';
 
 export default function EditorPage() {
   const { t, lang: uiLang, dir } = useI18n();
+  const ui: UiLang = uiLang === 'ar' ? 'ar' : 'en';
+  const ar = ui === 'ar';
   const [code, setCode] = useState('');
   const [lang, setLang] = useState<LangId>('python');
   const [auto, setAuto] = useState(true); // false once the user picks a language by hand
   const [suggest, setSuggest] = useState<LangId | null>(null); // detected language waiting for the user's answer
+  const [unsupportedLang, setUnsupportedLang] = useState<string | null>(null);
   const dismissed = useRef<LangId | null>(null); // language the user chose to "keep" against
 
-  /* ---------- auto-detect: suggest, never switch silently ---------- */
+  /* ---------- auto-detect: follow the suggestion on run unless dismissed ---------- */
   const deferred = useDeferredValue(code);
   useEffect(() => {
     if (!auto) {
       setSuggest(null);
+      setUnsupportedLang(null);
       return;
     }
     const d = detectLang(deferred);
+    if (d && !isLangId(d)) {
+      setSuggest(null);
+      setUnsupportedLang(d);
+      return;
+    }
+    setUnsupportedLang(null);
     if (d && dismissed.current && d !== dismissed.current)
       dismissed.current = null;
     setSuggest(d && d !== lang && d !== dismissed.current ? d : null);
@@ -72,7 +93,7 @@ export default function EditorPage() {
       setNotice(null);
       return out;
     } catch (e) {
-      console.warn('format failed:', e);
+      if (!silent) console.warn('format failed:', e);
       if (!silent) setNotice(t('ed.fmtError'));
       return null;
     }
@@ -102,14 +123,82 @@ export default function EditorPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, lang, prettierOn]);
 
-  /* ---------- Fixer ---------- */
-  const fixer = useServiceAction();
+  /* ---------- live analysis (debounced) ---------- */
+  const [settled, setSettled] = useState(code);
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(code), 400);
+    return () => clearTimeout(id);
+  }, [code]);
+
+  const liveIssues = useMemo(
+    () => (settled.trim() ? analyzeCode(settled, lang, ui).issues.length : 0),
+    [settled, lang, ui],
+  );
+
+  /* ---------- Fixer: local engine, works offline and in demo mode ---------- */
+  const [fixResult, setFixResult] = useState<{
+    code: string;
+    notes: string[];
+    clean: boolean;
+  } | null>(null);
+
+  const formatIssue = (i: Issue) =>
+    `${ar ? 'سطر' : 'Line'} ${i.line}: ${i.message}${
+      i.fixed ? '' : ar ? ' — يحتاج تعديل يدوي' : ' — needs a manual fix'
+    }`;
+
+  const runFix = () => {
+    const r = analyzeCode(code, lang, ui);
+    setFixResult({
+      code: r.fixed,
+      notes: r.issues.map(formatIssue),
+      clean: r.issues.length === 0,
+    });
+  };
   const applyFix = () => {
-    if (fixer.result) {
-      setCode(fixer.result.code);
-      fixer.reset();
+    if (fixResult) {
+      setCode(fixResult.code);
+      setFixResult(null);
     }
   };
+  // a fix report belongs to the code it was made for
+  useEffect(() => {
+    setFixResult(null);
+  }, [code]);
+
+  /* ---------- Suggestions: automatic, toggle with the Tips button ---------- */
+  const [tipsOn, setTipsOn] = useState(true);
+  const [runDiagnostic, setRunDiagnostic] = useState<{
+    code: string;
+    lang: LangId;
+    error: string;
+  } | null>(null);
+  const executionSuggestion = useMemo(() => {
+    if (
+      !runDiagnostic ||
+      runDiagnostic.code !== code ||
+      runDiagnostic.lang !== lang
+    ) {
+      return null;
+    }
+    return getExecutionSuggestion(runDiagnostic.error, lang, ui);
+  }, [runDiagnostic, code, lang, ui]);
+  const suggestions = useMemo(
+    () => {
+      if (!tipsOn) return [];
+      const local = getSuggestions(settled, lang, ui);
+      return executionSuggestion
+        ? [executionSuggestion, ...local]
+        : local;
+    },
+    [tipsOn, settled, lang, ui, executionSuggestion],
+  );
+  useEffect(() => {
+    setRunDiagnostic(null);
+  }, [code, lang]);
+  const starterTips = useMemo(() => getTips(lang, ui), [lang, ui]);
+  const onApplySuggestion = (s: Suggestion) =>
+    setCode((c) => applySuggestion(c, s));
 
   /* ---------- Explainer (side drawer) ---------- */
   const explainer = useServiceAction();
@@ -177,7 +266,29 @@ export default function EditorPage() {
 
   const onRun = async () => {
     setShowOutput(true);
-    if (lang === 'html') {
+    setRunDiagnostic(null);
+    const detected = auto ? detectLang(code) : null;
+    if (detected && !isLangId(detected)) {
+      setHtmlPreview(null);
+      setLocal({
+        busy: false,
+        text: t('ed.unsupportedLanguage').replace(
+          '{language}',
+          detected.toUpperCase(),
+        ),
+      });
+      return;
+    }
+    const runLang =
+      auto && detected && isLangId(detected) && detected !== dismissed.current
+        ? detected
+        : lang;
+    if (runLang !== lang) {
+      setLang(runLang);
+      setSuggest(null);
+      dismissed.current = null;
+    }
+    if (runLang === 'html') {
       setLocal({ busy: false, text: '' });
       setHtmlPreview(code);
       return;
@@ -188,7 +299,10 @@ export default function EditorPage() {
     setAnswer('');
     setLocal({ busy: true, text: '' });
     try {
-      const result = await runAnyCode(code, lang, io);
+      const result = await runAnyCode(code, runLang, io);
+      if (result.error) {
+        setRunDiagnostic({ code, lang: runLang, error: result.error });
+      }
       const text = result.timedOut
         ? t('ed.timeout')
         : [result.output, result.error].filter(Boolean).join('\n');
@@ -210,9 +324,10 @@ export default function EditorPage() {
     dismissed.current = null;
     setNotice(null);
     setShowOutput(false);
+    setRunDiagnostic(null);
     setHtmlPreview(null);
     setLocal({ busy: false, text: '' });
-    fixer.reset();
+    setFixResult(null);
     remote.reset();
     explainer.reset();
   };
@@ -234,10 +349,10 @@ export default function EditorPage() {
     },
     {
       key: 'fix',
-      label: fixer.status === 'loading' ? t('ed.fixing') : t('ed.fix'),
+      label: t('ed.fix'),
       icon: Wrench,
-      onClick: () => void fixer.run({ action: 'fix', code, from: lang }),
-      disabled: empty || fixer.status === 'loading',
+      onClick: runFix,
+      disabled: empty,
     },
     {
       key: 'explain',
@@ -253,10 +368,11 @@ export default function EditorPage() {
       tone: 'success',
       onClick: () => void onRun(),
       disabled: empty || running,
+      loading: running,
     },
   ];
 
-  const hasFix = !!fixer.result;
+  const hasFix = !!fixResult;
   const showRight = showOutput || hasFix;
 
   return (
@@ -286,7 +402,7 @@ export default function EditorPage() {
         {suggest && (
           <div
             role="status"
-            className="flex flex-wrap items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-sm"
+            className="flex max-w-full flex-wrap items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-sm"
           >
             <span>
               {t('ed.looksLike')}{' '}
@@ -309,6 +425,38 @@ export default function EditorPage() {
             </button>
           </div>
         )}
+
+        <button
+          type="button"
+          aria-pressed={tipsOn}
+          onClick={() => setTipsOn((v) => !v)}
+          className={`ms-auto inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+            tipsOn
+              ? 'border-accent/40 bg-accent/10 text-fg'
+              : 'border-line text-muted hover:bg-line hover:text-fg'
+          }`}
+        >
+          <Sparkles className="size-3.5" aria-hidden />
+          {ar ? 'اقتراحات' : 'Suggestions'}
+          {suggestions.length > 0 && (
+            <span className="rounded bg-line px-1.5 text-[11px] text-muted">
+              {suggestions.length}
+            </span>
+          )}
+        </button>
+
+        {unsupportedLang && (
+          <span
+            role="status"
+            className="w-full rounded-lg border border-warning/40 bg-warning/10 px-3 py-1.5 text-sm"
+          >
+            {t('ed.unsupportedLanguage').replace(
+              '{language}',
+              unsupportedLang.toUpperCase(),
+            )}
+          </span>
+        )}
+
       </div>
 
       {notice && (
@@ -316,19 +464,17 @@ export default function EditorPage() {
           <ErrorMessage message={notice} />
         </div>
       )}
-      {(fixer.status === 'error' || remote.status === 'error') && (
+      {remote.status === 'error' && (
         <div className="mb-4">
-          <ErrorMessage
-            message={fixer.error ?? remote.error ?? t('err.service')}
-          />
+          <ErrorMessage message={remote.error ?? t('err.service')} />
         </div>
       )}
 
       <div
         dir="ltr"
-        className={`grid gap-4 ${showRight ? 'lg:grid-cols-2' : ''}`}
+        className={`grid gap-4 ${showRight ? 'lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]' : ''}`}
       >
-        <div dir={dir}>
+        <div dir={dir} className="relative">
           <CodePanel
             title={t('lbl.input')}
             lang={lang}
@@ -337,6 +483,35 @@ export default function EditorPage() {
             actions={[...tools, ...sourceActions]}
             height="520px"
           />
+          {tipsOn && (
+            <SuggestionsPanel
+              title={ar ? 'اقتراحات' : 'Suggestions'}
+              items={suggestions}
+              tips={starterTips}
+              hasCode={!!settled.trim()}
+              problems={fixResult ? 0 : liveIssues}
+              labels={
+                ar
+                  ? {
+                      problems: 'اكتشفت {n} مشكلة بالكود',
+                      fixAll: 'صلّح الكل',
+                      apply: 'طبّق الاقتراح',
+                      clean: 'الكود يبدو سليم، شغل ممتاز.',
+                      tips: 'نصائح للمبتدئين',
+                    }
+                  : {
+                      problems: '{n} problems found in your code',
+                      fixAll: 'Fix all',
+                      apply: 'Apply suggestion',
+                      clean: 'Your code looks clean, nice work.',
+                      tips: 'Beginner tips',
+                    }
+              }
+              onFix={runFix}
+              onApply={onApplySuggestion}
+              dir={ar ? 'rtl' : 'ltr'}
+            />
+          )}
         </div>
 
         {showRight && (
@@ -377,7 +552,10 @@ export default function EditorPage() {
                     value={answer}
                     onChange={(event) => setAnswer(event.target.value)}
                     onKeyDown={(event) => {
-                      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                      if (
+                        event.key === 'Enter' &&
+                        (event.ctrlKey || event.metaKey)
+                      ) {
                         event.preventDefault();
                         submitInput();
                       }
@@ -412,31 +590,38 @@ export default function EditorPage() {
                 </div>
               </form>
             )}
-            {hasFix && fixer.result && (
+            {fixResult && (
               <>
                 <ExplanationPanel
                   title={t('fx.report')}
                   tone="warn"
-                  items={fixer.result.notes.map((message) =>
-                    translateKey(uiLang, message),
-                  )}
-                  empty={{ title: t('fx.empty') }}
+                  items={fixResult.notes}
+                  dir={ar ? 'rtl' : 'ltr'}
+                  empty={{
+                    title: ar
+                      ? 'ما لقيت أخطاء بالكود'
+                      : 'No problems found in the code',
+                  }}
                 />
-                <ResultPanel
-                  title={t('lbl.corrected')}
-                  lang={lang}
-                  value={fixer.result.code}
-                  filename="corrected"
-                  emptyTitle={t('fx.empty')}
-                  height="240px"
-                />
-                <button
-                  type="button"
-                  onClick={applyFix}
-                  className="self-start rounded-lg bg-line px-3 py-2 text-sm font-medium transition hover:opacity-80"
-                >
-                  {t('ed.apply')}
-                </button>
+                {!fixResult.clean && (
+                  <>
+                    <ResultPanel
+                      title={t('lbl.corrected')}
+                      lang={lang}
+                      value={fixResult.code}
+                      filename="corrected"
+                      emptyTitle={t('fx.empty')}
+                      height="240px"
+                    />
+                    <button
+                      type="button"
+                      onClick={applyFix}
+                      className="self-start rounded-lg bg-accent px-3 py-2 text-sm font-medium text-accent-fg transition hover:opacity-90"
+                    >
+                      {t('ed.apply')}
+                    </button>
+                  </>
+                )}
               </>
             )}
           </div>
