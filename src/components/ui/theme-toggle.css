@@ -4,7 +4,7 @@
   --b2: #d4d4d8;
   --txt: #27272a;
   --teal: #a8d927;
-  --gold: #f5b301;
+  --gold: #a8d927;
   --glow-t: 0 0 14px rgba(168, 217, 39, 0.35);
 }
 .dark .theme-toggle-wrap,
@@ -13,7 +13,7 @@
   --b2: #3f3f46;
   --txt: #f5f5f5;
   --teal: #c6f432;
-  --gold: #ffc83d;
+  --gold: #c6f432;
   --glow-t: 0 0 14px rgba(198, 244, 50, 0.4);
 }
 

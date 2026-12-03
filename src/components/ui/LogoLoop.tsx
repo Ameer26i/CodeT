@@ -1011,7 +1011,7 @@ const createEngine = (root, track, config, setLayout) => {
   return { refresh, wake, destroy, state: st };
 };
 
-export const LogoLoop = memo(
+const LogoLoop = memo(
   ({
     logos,
     speed = 120,

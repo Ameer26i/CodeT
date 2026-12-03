@@ -1,13 +1,24 @@
-import { useState, type ReactNode } from 'react';
-import { ArrowLeftRight } from 'lucide-react';
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AlignLeft, ArrowLeftRight, Wrench, Zap } from 'lucide-react';
 import { translateKey, useI18n } from '../i18n';
 import { getLang, type LangId } from '../data/languages';
+import { detectLang } from '../utils/detectLang';
+import { canFormat, formatCode } from '../utils/formatCode';
+import { simpleTranslate } from '../utils/simpleTranslate';
 import { useServiceAction, type Status } from '../hooks/useServiceAction';
 import { useSourceActions } from '../hooks/useSourceActions';
 import { LanguageSelector } from '../components/language/LanguageSelector';
 import { CodePanel } from '../components/editor/CodePanel';
 import { ResultPanel } from '../components/editor/ResultPanel';
 import { ExplanationPanel } from '../components/editor/ExplanationPanel';
+import type { ToolbarAction } from '../components/editor/EditorToolbar';
 import { EmptyState, ErrorMessage } from '../components/feedback/States';
 import { TranslateButton } from '../components/ui/TranslateButton';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -45,31 +56,185 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
 
 export default function TranslatorPage() {
   const { t, lang: uiLang } = useI18n();
+  const L = (en: string, ar: string) => (uiLang === 'ar' ? ar : en);
+
   const [from, setFrom] = useState<LangId>('python');
   const [to, setTo] = useState<LangId>('javascript');
   const [source, setSource] = useState('');
   const [tab, setTab] = useState<Tab>('explanation');
   const { status, result, error, run, reset } = useServiceAction();
-  const translated = result?.code ?? '';
 
+  /* ---------- auto-detect: suggest, never switch silently ---------- */
+  const [auto, setAuto] = useState(true); // false once the user picks the source language by hand
+  const [suggest, setSuggest] = useState<LangId | null>(null);
+  const dismissed = useRef<LangId | null>(null);
+  const deferred = useDeferredValue(source);
+
+  useEffect(() => {
+    if (!auto) {
+      setSuggest(null);
+      return;
+    }
+    const d = detectLang(deferred);
+    if (d && dismissed.current && d !== dismissed.current)
+      dismissed.current = null;
+    setSuggest(d && d !== from && d !== dismissed.current ? d : null);
+  }, [deferred, from, auto]);
+
+  const acceptSuggestion = () => {
+    if (suggest) {
+      setFrom(suggest);
+      setSuggest(null);
+    }
+  };
+  const keepCurrent = () => {
+    dismissed.current = suggest;
+    setSuggest(null);
+  };
+  const pickFrom = (l: LangId) => {
+    setFrom(l);
+    setAuto(false);
+    setSuggest(null);
+  };
+
+  /* ---------- Prettier ---------- */
+  const [prettierOn, setPrettierOn] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const format = async (
+    src: string,
+    l: LangId,
+    silent: boolean,
+  ): Promise<string | null> => {
+    if (!canFormat(l)) {
+      if (!silent) setNotice(t('ed.fmtUnsupported'));
+      return null;
+    }
+    try {
+      const out = await formatCode(src, l);
+      setNotice(null);
+      return out;
+    } catch {
+      if (!silent) setNotice(t('ed.fmtError'));
+      return null;
+    }
+  };
+
+  const togglePrettier = async () => {
+    const next = !prettierOn;
+    setPrettierOn(next);
+    setNotice(null);
+    if (next && source.trim()) {
+      const out = await format(source, from, false);
+      if (out !== null) setSource(out);
+    }
+  };
+
+  useEffect(() => {
+    if (!prettierOn || !source.trim()) return;
+    let cancelled = false;
+    const id = setTimeout(async () => {
+      const out = await format(source, from, true);
+      if (!cancelled && out !== null && out !== source) setSource(out);
+    }, 1500);
+    return () => {
+      cancelled = true;
+      clearTimeout(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, from, prettierOn]);
+
+  /* ---------- Fixer ---------- */
+  const fixer = useServiceAction();
+  const applyFix = () => {
+    if (fixer.result) {
+      setSource(fixer.result.code);
+      fixer.reset();
+    }
+  };
+
+  /* ---------- Instant local converter (no AI) for small, simple code ---------- */
+  const [smart, setSmart] = useState(true);
+  const [aiFor, setAiFor] = useState<string | null>(null); // input the AI was asked about
+  const local = useMemo(
+    () => (smart ? simpleTranslate(deferred, from, to) : null),
+    [smart, deferred, from, to],
+  );
+  const key = `${from}|${to}|${source}`;
+  const aiFresh = !!result && aiFor === key;
+  const usingLocal = !!local && !aiFresh;
+  const translated = usingLocal ? local.code : (result?.code ?? '');
+  const shownStatus: Status =
+    status === 'loading' ? 'loading' : usingLocal ? 'done' : status;
+
+  const localNotes = [
+    L(
+      'Converted instantly with built-in rules, without AI. This works for small, simple code only.',
+      'تم التحويل فورياً بقواعد داخلية بدون ذكاء اصطناعي. يشتغل للأكواد الصغيرة والبسيطة بس.',
+    ),
+  ];
+  const localWarnings = [
+    L(
+      'Rule-based result: review it. Press Translate to get the AI version.',
+      'نتيجة قائمة على قواعد: راجعها. اضغط ترجمة حتى تحصل على نسخة الذكاء الاصطناعي.',
+    ),
+  ];
+
+  /* ---------- actions ---------- */
   const clear = () => {
     setSource('');
+    setAuto(true);
+    setSuggest(null);
+    dismissed.current = null;
+    setNotice(null);
+    setAiFor(null);
     reset();
+    fixer.reset();
   };
   const swap = () => {
     setFrom(to);
     setTo(from);
     if (translated) setSource(translated);
+    setAiFor(null);
     reset();
+    fixer.reset();
   };
-  const actions = useSourceActions({
+  const sourceActions = useSourceActions({
     value: source,
     lang: from,
     onChange: setSource,
     onClear: clear,
   });
-  const submit = () =>
+  const submit = () => {
+    setAiFor(key);
     void run({ action: 'translate', code: source, from, to });
+  };
+
+  const empty = !source.trim();
+  const tools: ToolbarAction[] = [
+    {
+      key: 'prettier',
+      label: t('ed.format'),
+      icon: AlignLeft,
+      onClick: () => void togglePrettier(),
+      active: prettierOn,
+      disabled: empty && !prettierOn,
+    },
+    {
+      key: 'fix',
+      label: fixer.status === 'loading' ? t('ed.fixing') : t('ed.fix'),
+      icon: Wrench,
+      onClick: () => void fixer.run({ action: 'fix', code: source, from }),
+      disabled: empty || fixer.status === 'loading',
+    },
+    {
+      key: 'instant',
+      label: L('Instant', 'فوري'),
+      icon: Zap,
+      onClick: () => setSmart((v) => !v),
+      active: smart,
+    },
+  ];
 
   const pre = (title: string, value: string) => (
     <div>
@@ -92,8 +257,21 @@ export default function TranslatorPage() {
         <LanguageSelector
           label={t('lbl.source')}
           value={from}
-          onChange={setFrom}
+          onChange={pickFrom}
         />
+        {auto ? (
+          <span className="rounded-md bg-line px-2 py-1 text-xs text-muted">
+            {t('ed.auto')}
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAuto(true)}
+            className="rounded-md px-2 py-1 text-xs font-medium text-muted transition hover:bg-line hover:text-fg"
+          >
+            {t('ed.useAuto')}
+          </button>
+        )}
         <button
           type="button"
           onClick={swap}
@@ -104,28 +282,75 @@ export default function TranslatorPage() {
           <ArrowLeftRight className="size-4" aria-hidden />
         </button>
         <LanguageSelector label={t('lbl.target')} value={to} onChange={setTo} />
+        {usingLocal && (
+          <span
+            role="status"
+            className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent/10 px-2 py-1 text-xs font-medium"
+          >
+            <Zap className="size-3.5" aria-hidden />
+            {L('Instant · no AI', 'فوري · بدون ذكاء اصطناعي')}
+          </span>
+        )}
         <div className="w-full sm:ms-auto sm:w-auto">
           <TranslateButton
             label={t('a.translate')}
             loadingLabel={t('a.translating')}
             loading={status === 'loading'}
-            disabled={!source.trim()}
+            disabled={empty}
             onClick={submit}
           />
         </div>
+        {suggest && (
+          <div
+            role="status"
+            className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 text-sm"
+          >
+            <span>
+              {t('ed.looksLike')}{' '}
+              <strong dir="ltr">{getLang(suggest).label}</strong>.{' '}
+              {t('ed.switchQ')}
+            </span>
+            <button
+              type="button"
+              onClick={acceptSuggestion}
+              className="rounded-md bg-accent px-2 py-1 text-xs font-medium text-accent-fg transition hover:opacity-90"
+            >
+              {t('ed.switch')}
+            </button>
+            <button
+              type="button"
+              onClick={keepCurrent}
+              className="rounded-md px-2 py-1 text-xs font-medium text-muted transition hover:bg-line hover:text-fg"
+            >
+              {t('ed.keep')}
+            </button>
+          </div>
+        )}
       </div>
-      {status === 'error' && (
+
+      {notice && (
         <div className="mb-4">
-          <ErrorMessage message={error ?? t('err.service')} />
+          <ErrorMessage message={notice} />
         </div>
       )}
+      {(status === 'error' || fixer.status === 'error') && !usingLocal && (
+        <div className="mb-4">
+          <ErrorMessage message={fixer.error ?? error ?? t('err.service')} />
+        </div>
+      )}
+      {fixer.status === 'error' && usingLocal && (
+        <div className="mb-4">
+          <ErrorMessage message={fixer.error ?? t('err.service')} />
+        </div>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <CodePanel
           title={t('lbl.sourceCode')}
           lang={from}
           value={source}
           onChange={setSource}
-          actions={actions}
+          actions={[...tools, ...sourceActions]}
         />
         <ResultPanel
           title={t('lbl.translated')}
@@ -136,12 +361,43 @@ export default function TranslatorPage() {
           emptyBody={t('tr.emptyBody')}
         />
       </div>
+
+      {fixer.result && (
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <ExplanationPanel
+            title={t('fx.report')}
+            tone="warn"
+            items={fixer.result.notes.map((message) =>
+              translateKey(uiLang, message),
+            )}
+            empty={{ title: t('fx.empty') }}
+          />
+          <div className="flex flex-col gap-3">
+            <ResultPanel
+              title={t('lbl.corrected')}
+              lang={from}
+              value={fixer.result.code}
+              filename="corrected"
+              emptyTitle={t('fx.empty')}
+              height="240px"
+            />
+            <button
+              type="button"
+              onClick={applyFix}
+              className="self-start rounded-lg bg-line px-3 py-2 text-sm font-medium transition hover:opacity-80"
+            >
+              {t('ed.apply')}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="mt-4">
         <div
           role="tablist"
           className="mb-3 flex gap-1 overflow-x-auto border-b border-line"
         >
-          {TABS.map(({ id, key }) => (
+          {TABS.map(({ id, key: k }) => (
             <button
               key={id}
               role="tab"
@@ -154,21 +410,33 @@ export default function TranslatorPage() {
                   : 'border-transparent font-medium text-muted hover:text-fg'
               }`}
             >
-              {t(key)}
+              {t(k)}
             </button>
           ))}
         </div>
         <div role="tabpanel">
           {tab === 'explanation' && (
             <ExplanationPanel
-              items={(result?.notes ?? []).map((message) => translateKey(uiLang, message))}
+              items={
+                usingLocal
+                  ? localNotes
+                  : (result?.notes ?? []).map((message) =>
+                      translateKey(uiLang, message),
+                    )
+              }
               empty={{ title: t('tr.empty'), body: t('tr.emptyBody') }}
             />
           )}
           {tab === 'warnings' && (
             <ExplanationPanel
               tone="warn"
-              items={(result?.warnings ?? []).map((message) => translateKey(uiLang, message))}
+              items={
+                usingLocal
+                  ? localWarnings
+                  : (result?.warnings ?? []).map((message) =>
+                      translateKey(uiLang, message),
+                    )
+              }
               empty={{ title: t('tr.noWarnings') }}
             />
           )}
@@ -178,18 +446,25 @@ export default function TranslatorPage() {
               className="rounded-xl border border-line bg-surface p-4 text-sm"
             >
               <dl className="grid gap-4 sm:grid-cols-3">
-                <Stat label={t('tr.status')}>{t(STATUS_KEY[status])}</Stat>
+                <Stat label={t('tr.status')}>{t(STATUS_KEY[shownStatus])}</Stat>
                 <Stat label={`${t('lbl.source')} / ${t('lbl.target')}`}>
                   <span dir="ltr">
                     {getLang(from).label} → {getLang(to).label}
                   </span>
                 </Stat>
-                <Stat label={t('ai.badge')}>{t('ai.note')}</Stat>
+                <Stat label={t('ai.badge')}>
+                  {usingLocal
+                    ? L(
+                        'Local rules (no AI)',
+                        'قواعد محلية (بدون ذكاء اصطناعي)',
+                      )
+                    : t('ai.note')}
+                </Stat>
               </dl>
             </section>
           )}
           {tab === 'compare' &&
-            (result ? (
+            (translated ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 {pre(t('lbl.sourceCode'), source)}
                 {pre(t('lbl.translated'), translated)}

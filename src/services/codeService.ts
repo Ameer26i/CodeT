@@ -1,6 +1,5 @@
 import type { Lang } from '../i18n';
-import { getLang, type LangId } from '../data/languages';
-import { SAMPLES } from '../data/samples';
+import type { LangId } from '../data/languages';
 
 export type ServiceRequest =
   | { action: 'translate'; code: string; from: LangId; to: LangId }
@@ -26,31 +25,6 @@ export class CodeServiceError extends Error {
     this.name = 'CodeServiceError';
   }
 }
-
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-const labeled = (code: string, id: LangId) => {
-  const { comment, commentEnd = '' } = getLang(id);
-  return `${code}\n${comment} Demo output: static sample, not a real result.${commentEnd}\n`;
-};
-
-/** Demo implementation: returns clearly labeled static samples. It never claims to have processed the input. */
-export const demoCodeService: CodeService = {
-  async run(req) {
-    await wait(900);
-    switch (req.action) {
-      case 'translate':
-        return { code: labeled(SAMPLES[req.to], req.to), notes: ['demo.trNote'], warnings: ['demo.warn'] };
-      case 'explain':
-        return { code: '', notes: ['demo.exp1', 'demo.exp2'], warnings: [] };
-      case 'fix':
-        return { code: labeled(SAMPLES[req.from], req.from), notes: ['demo.fixErr'], warnings: ['demo.warn'] };
-      case 'run':
-        return { code: 'Demo output: static sample, not a real result.', notes: [], warnings: ['demo.warn'] };
-      case 'generate':
-        return { code: labeled(SAMPLES[req.to], req.to), notes: ['demo.genNote'], warnings: ['demo.warn'] };
-    }
-  },
-};
 
 const SERVICE_ERROR_CODES = new Set<CodeServiceErrorCode>([
   'AI_NOT_CONFIGURED',
