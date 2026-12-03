@@ -114,7 +114,8 @@ export default function TranslatorPage() {
       const out = await formatCode(src, l);
       setNotice(null);
       return out;
-    } catch {
+    } catch (e) {
+      console.warn('format failed:', e);
       if (!silent) setNotice(t('ed.fmtError'));
       return null;
     }

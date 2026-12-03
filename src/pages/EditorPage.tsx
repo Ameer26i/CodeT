@@ -4,7 +4,7 @@ import { translateKey, useI18n, type Lang } from '../i18n';
 import { getLang, type LangId } from '../data/languages';
 import { detectLang } from '../utils/detectLang';
 import { canFormat, formatCode } from '../utils/formatCode';
-import { canRunLocally, runJs } from '../utils/runJs';
+import { runAnyCode, type RunIO } from '../utils/runCode';
 import { useServiceAction } from '../hooks/useServiceAction';
 import { useSourceActions } from '../hooks/useSourceActions';
 import { LanguageSelector } from '../components/language/LanguageSelector';
@@ -71,7 +71,8 @@ export default function EditorPage() {
       const out = await formatCode(src, l);
       setNotice(null);
       return out;
-    } catch {
+    } catch (e) {
+      console.warn('format failed:', e);
       if (!silent) setNotice(t('ed.fmtError'));
       return null;
     }
@@ -132,34 +133,77 @@ export default function EditorPage() {
   const [showOutput, setShowOutput] = useState(false);
   const [htmlPreview, setHtmlPreview] = useState<string | null>(null);
   const [local, setLocal] = useState({ busy: false, text: '' });
-  const runsLocally = canRunLocally(lang);
-  const running = local.busy || remote.status === 'loading';
-  const outputText = runsLocally ? local.text : (remote.result?.code ?? '');
+  const [askPrompt, setAskPrompt] = useState<string | null>(null);
+  const [askMulti, setAskMulti] = useState(false);
+  const [answer, setAnswer] = useState('');
+  const resolveRef = useRef<((value: string | null) => void) | null>(null);
+  const stopRef = useRef<(() => void) | null>(null);
+  const running = local.busy;
+  const outputText = local.text;
+
+  const append = (text: string) =>
+    setLocal((current) => ({ ...current, text: current.text + text }));
+
+  const io: RunIO = {
+    onOutput: append,
+    onStop: (stop) => {
+      stopRef.current = stop;
+    },
+    onInput: (prompt, options) =>
+      new Promise((resolve) => {
+        if (!options?.multiline) append(prompt);
+        resolveRef.current = resolve;
+        setAskMulti(!!options?.multiline);
+        setAskPrompt(prompt);
+      }),
+  };
+
+  const submitInput = () => {
+    if (!askMulti) append(`${answer}\n`);
+    resolveRef.current?.(answer);
+    resolveRef.current = null;
+    setAnswer('');
+    setAskPrompt(null);
+  };
+
+  const stopRun = () => {
+    stopRef.current?.();
+    stopRef.current = null;
+    resolveRef.current?.(null);
+    resolveRef.current = null;
+    setAskPrompt(null);
+    setAnswer('');
+  };
 
   const onRun = async () => {
     setShowOutput(true);
     if (lang === 'html') {
-      remote.reset();
       setLocal({ busy: false, text: '' });
       setHtmlPreview(code);
       return;
     }
-    if (runsLocally) {
-      remote.reset();
-      setLocal({ busy: true, text: '' });
-      const r = await runJs(code);
-      const text = r.timedOut
+    stopRef.current = null;
+    resolveRef.current = null;
+    setAskPrompt(null);
+    setAnswer('');
+    setLocal({ busy: true, text: '' });
+    try {
+      const result = await runAnyCode(code, lang, io);
+      const text = result.timedOut
         ? t('ed.timeout')
-        : [r.output, r.error].filter(Boolean).join('\n');
-      setLocal({ busy: false, text });
-    } else {
-      setLocal({ busy: false, text: '' });
-      void remote.run({ action: 'run', code, from: lang });
+        : [result.output, result.error].filter(Boolean).join('\n');
+      setLocal((current) => ({ busy: false, text: current.text + text }));
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      setLocal((current) => ({ busy: false, text: current.text + text }));
+    } finally {
+      stopRef.current = null;
     }
   };
 
   /* ---------- clear / toolbar ---------- */
   const clear = () => {
+    stopRun();
     setCode('');
     setAuto(true);
     setSuggest(null);
@@ -274,7 +318,9 @@ export default function EditorPage() {
       )}
       {(fixer.status === 'error' || remote.status === 'error') && (
         <div className="mb-4">
-          <ErrorMessage message={fixer.error ?? remote.error ?? t('err.service')} />
+          <ErrorMessage
+            message={fixer.error ?? remote.error ?? t('err.service')}
+          />
         </div>
       )}
 
@@ -290,8 +336,8 @@ export default function EditorPage() {
 
         {showRight && (
           <div className="box-pop flex flex-col gap-4">
-            {showOutput && (
-              lang === 'html' ? (
+            {showOutput &&
+              (lang === 'html' ? (
                 <HtmlPreviewPanel source={htmlPreview ?? ''} />
               ) : (
                 <ResultPanel
@@ -301,8 +347,65 @@ export default function EditorPage() {
                   filename="output"
                   emptyTitle={t('ed.outputEmpty')}
                   height={hasFix ? '180px' : '520px'}
+                  ext="txt"
+                  editorLanguage="plaintext"
+                  autoScrollToEnd
                 />
-              )
+              ))}
+            {askPrompt !== null && (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  submitInput();
+                }}
+                className="flex flex-col gap-2 rounded-xl border border-accent/40 bg-accent/10 p-2"
+              >
+                <span className="px-2 pt-1 text-sm text-muted">
+                  {askMulti ? t('ed.stdinLabel') : askPrompt}
+                </span>
+                {askMulti ? (
+                  <textarea
+                    autoFocus
+                    dir="auto"
+                    rows={4}
+                    maxLength={10_000}
+                    value={answer}
+                    onChange={(event) => setAnswer(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                        event.preventDefault();
+                        submitInput();
+                      }
+                    }}
+                    placeholder={t('ed.stdinPlaceholder')}
+                    className="min-w-0 resize-none rounded-md bg-transparent px-2 py-1 text-sm outline-none"
+                  />
+                ) : (
+                  <input
+                    autoFocus
+                    dir="auto"
+                    maxLength={10_000}
+                    value={answer}
+                    onChange={(event) => setAnswer(event.target.value)}
+                    className="min-w-0 rounded-md bg-transparent px-2 py-1 text-sm outline-none"
+                  />
+                )}
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="submit"
+                    className="rounded-md bg-accent px-3 py-1 text-xs font-medium text-accent-fg"
+                  >
+                    {t('ed.inputOk')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={stopRun}
+                    className="rounded-md px-3 py-1 text-xs text-muted hover:bg-line"
+                  >
+                    {t('ed.stopRun')}
+                  </button>
+                </div>
+              </form>
             )}
             {hasFix && fixer.result && (
               <>
@@ -341,7 +444,11 @@ export default function EditorPage() {
         title={t('ex.output')}
         closeLabel={t('ed.close')}
         loading={explainer.status === 'loading'}
-        error={explainer.status === 'error' ? explainer.error ?? t('err.service') : undefined}
+        error={
+          explainer.status === 'error'
+            ? (explainer.error ?? t('err.service'))
+            : undefined
+        }
         items={explainItems}
         emptyLabel={t('ex.empty')}
         outLang={outLang}

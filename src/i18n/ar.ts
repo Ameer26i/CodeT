@@ -33,6 +33,8 @@ export const ar: Record<Key, string> = {
   'ed.run': 'تشغيل', 'ed.running': 'جارٍ التشغيل…', 'ed.apply': 'تطبيق على المحرر', 'ed.output': 'الناتج', 'ed.preview': 'معاينة HTML',
   'ed.expandResult': 'تكبير النتيجة', 'ed.restoreResult': 'استعادة حجم النتيجة',
   'ed.outputEmpty': 'شغّل الشيفرة لعرض الناتج', 'ed.timeout': 'أُوقف التنفيذ لتجاوزه المهلة المحددة (5 ثوانٍ).',
+  'ed.stdinLabel': 'الإدخال القياسي', 'ed.stdinPlaceholder': 'قيمة في كل سطر (Ctrl+Enter للإرسال)',
+  'ed.inputOk': 'موافق', 'ed.stopRun': 'إيقاف',
   'ed.fmtUnsupported': 'يتوفر التنسيق التلقائي حالياً لشيفرات JavaScript وTypeScript وHTML.',
   'ed.fmtError': 'تعذّر تنسيق الشيفرة. تحقّق من صحتها وحاول مجدداً.',
   'ed.close': 'إغلاق', 'ed.runWarning': 'شغّل شيفرات JavaScript الموثوقة فقط؛ فقد تتمكن الشيفرة من إرسال طلبات عبر الشبكة.',

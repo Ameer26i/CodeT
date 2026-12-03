@@ -8,9 +8,11 @@ export function EditorToolbar({ title, lang, actions }: { title: string; lang: L
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
       <div className="flex items-center gap-2">
-        <LangBadge id={lang} />
         <h2 className="text-sm font-semibold">{title}</h2>
-        <span className="text-xs text-muted" dir="ltr">{getLang(lang).label}</span>
+        <span className="inline-flex items-center gap-1.5" dir="ltr">
+          <LangBadge id={lang} />
+          <span className="text-xs text-muted">{getLang(lang).label}</span>
+        </span>
       </div>
       <div className="flex items-center gap-1">
         {actions.map(({ key, label, icon: Icon, onClick, disabled, tone, active }) => (

@@ -4,6 +4,7 @@ import {
   runGemini,
   validateServiceRequest,
 } from './gemini.mjs';
+import { runCode } from './runCode.mjs';
 
 const maxBodyBytes = 256 * 1024;
 const rateLimit = 30;
@@ -88,6 +89,40 @@ export function createApiHandler({
         configured: Boolean(apiKey),
         models: GEMINI_MODELS,
       });
+      return;
+    }
+
+    if (url.pathname === '/api/run' && request.method === 'POST') {
+      if (isRateLimited(clientIp(request))) {
+        sendJson(response, 429, {
+          error: 'Too many requests, try again in a minute.',
+        });
+        return;
+      }
+      try {
+        const { code, lang, stdin } = (await readJson(request)) ?? {};
+        if (
+          typeof code !== 'string' ||
+          !code.trim() ||
+          code.length > 50_000 ||
+          typeof lang !== 'string'
+        ) {
+          sendJson(response, 400, { error: 'Invalid request.' });
+          return;
+        }
+        const result = await runCode({
+          code,
+          lang,
+          stdin: typeof stdin === 'string' ? stdin.slice(0, 10_000) : '',
+        });
+        sendJson(response, result.status, result.body);
+      } catch (error) {
+        if (error instanceof GeminiServiceError) {
+          sendJson(response, error.status, { error: 'Invalid request.' });
+          return;
+        }
+        sendJson(response, 502, { error: 'Execution service unavailable.' });
+      }
       return;
     }
 

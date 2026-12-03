@@ -31,6 +31,8 @@ export const en = {
   'ed.run': 'Run', 'ed.running': 'Running…', 'ed.apply': 'Apply to editor', 'ed.output': 'Output', 'ed.preview': 'HTML Preview',
   'ed.expandResult': 'Expand result', 'ed.restoreResult': 'Restore result',
   'ed.outputEmpty': 'Run your code to see the result', 'ed.timeout': 'Stopped: the code ran longer than 5 seconds.',
+  'ed.stdinLabel': 'Standard input', 'ed.stdinPlaceholder': 'One value per line (Ctrl+Enter to submit)',
+  'ed.inputOk': 'OK', 'ed.stopRun': 'Stop',
   'ed.fmtUnsupported': 'Auto-formatting is available for JavaScript, TypeScript, and HTML.',
   'ed.fmtError': 'Could not format the code. Check its syntax and try again.',
   'ed.close': 'Close', 'ed.runWarning': 'Only run JavaScript you trust. Code running in the worker can still make network requests.',

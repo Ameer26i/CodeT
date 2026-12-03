@@ -35,7 +35,7 @@ export function HtmlPreviewPanel({ source }: { source: string }) {
         title={title}
         sandbox="allow-scripts"
         srcDoc={previewDocument(source)}
-        className={`block w-full border-0 bg-white dark:bg-zinc-950 ${isFullscreen ? 'min-h-0 flex-1' : 'h-[520px]'}`}
+        className={`block w-full border-0 bg-white dark:bg-zinc-950 ${isFullscreen ? 'min-h-0 flex-1' : 'h-130'}`}
       />
     </section>
   );

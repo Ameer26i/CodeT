@@ -9,9 +9,10 @@ import { EditorToolbar, type ToolbarAction } from './EditorToolbar';
 interface Props {
   title: string; lang: LangId; value: string; actions: ToolbarAction[];
   onChange?: (v: string) => void; readOnly?: boolean; height?: string; empty?: ReactNode;
+  editorLanguage?: string; autoScrollToEnd?: boolean;
 }
 
-export function CodePanel({ title, lang, value, actions, onChange, readOnly = false, height = '380px', empty }: Props) {
+export function CodePanel({ title, lang, value, actions, onChange, readOnly = false, height = '380px', empty, editorLanguage = lang, autoScrollToEnd = false }: Props) {
   const { t } = useI18n();
   const { elementRef, isFullscreen, toggleFullscreen } =
     useFullscreenElement<HTMLElement>();
@@ -39,7 +40,7 @@ export function CodePanel({ title, lang, value, actions, onChange, readOnly = fa
         style={isFullscreen ? undefined : { height }}
       >
         {showEmpty ? <div className="grid h-full place-items-center">{empty}</div>
-          : <CodeEditor value={value} onChange={onChange} language={lang} readOnly={readOnly} ariaLabel={title} />}
+          : <CodeEditor value={value} onChange={onChange} language={editorLanguage} readOnly={readOnly} ariaLabel={title} autoScrollToEnd={autoScrollToEnd} />}
       </div>
     </section>
   );
