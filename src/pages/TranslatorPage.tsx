@@ -195,6 +195,7 @@ export default function TranslatorPage() {
       'Converted instantly with built-in rules, without AI. This works for small, simple code only.',
       'تم التحويل فورياً بقواعد داخلية بدون ذكاء اصطناعي. يشتغل للأكواد الصغيرة والبسيطة بس.',
     ),
+    ...(local?.notes ?? []).map((n) => L(n.en, n.ar)),
   ];
   const localWarnings = [
     L(

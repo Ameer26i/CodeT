@@ -1,5 +1,7 @@
 import { existsSync } from 'node:fs';
 
-if (existsSync('.env')) {
-  process.loadEnvFile('.env');
+for (const file of ['.env.local', '.env']) {
+  if (existsSync(file)) {
+    process.loadEnvFile(file);
+  }
 }
