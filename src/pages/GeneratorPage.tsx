@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Play, Sparkles } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { setHandoff } from '../utils/runHandoff';
 import type { LangId } from '../data/languages';
 import { useServiceAction } from '../hooks/useServiceAction';
 import { LanguageSelector } from '../components/language/LanguageSelector';
@@ -10,10 +11,16 @@ import { TranslateButton } from '../components/ui/TranslateButton';
 import { PageHeader } from '../components/ui/PageHeader';
 
 export default function GeneratorPage() {
-  const { t } = useI18n();
+  const { t, lang: uiLang } = useI18n();
   const [to, setTo] = useState<LangId>('python');
   const [prompt, setPrompt] = useState('');
   const { status, result, error, run } = useServiceAction();
+
+  const runResult = () => {
+    if (!result?.code) return;
+    setHandoff({ code: result.code, lang: to });
+    window.dispatchEvent(new CustomEvent('codet:goto', { detail: 'code' }));
+  };
 
   return (
     <>
@@ -24,7 +31,17 @@ export default function GeneratorPage() {
           value={to}
           onChange={setTo}
         />
-        <div className="w-full sm:ms-auto sm:w-auto">
+        <div className="flex w-full items-center gap-2 sm:ms-auto sm:w-auto">
+          {result?.code && (
+            <button
+              type="button"
+              onClick={runResult}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-medium transition hover:bg-page"
+            >
+              <Play className="size-4" aria-hidden />
+              {uiLang === 'ar' ? 'تشغيل النتيجة' : 'Run result'}
+            </button>
+          )}
           <TranslateButton
             icon={Sparkles}
             label={t('a.generate')}

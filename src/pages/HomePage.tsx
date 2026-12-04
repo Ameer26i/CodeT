@@ -15,6 +15,7 @@ import EditorPage from './EditorPage';
 import TranslatorPage from './TranslatorPage';
 import GeneratorPage from './GeneratorPage';
 import GradientASCII from '../components/effects/GradientASCII';
+import Heatwave from '../components/effects/Heatwave';
 import { LOGO_LANGUAGES } from '../data/logoLanguages';
 import LogoLoop from '../components/ui/LogoLoop';
 import { LanguageToggle } from '../components/ui/LanguageToggle';
@@ -22,6 +23,7 @@ import { ThemeToggle } from '../components/ui/ThemeToggle';
 import SpecularButton from '../components/ui/SpecularButton';
 import { TypewriterGradient } from '../components/ui/TypewriterGradient';
 import { JellyTabs } from '../components/ui/JellyTabs';
+import { MusicOrb } from '../components/ui/MusicOrb';
 
 // Neutral ramp that ends in the accent, so the lime stays a small highlight (60-30-10).
 const DARK_COLORS = ['#303136', '#A1A1AA', '#F5F5F5', '#C6F432'];
@@ -350,6 +352,13 @@ export default function HomePage() {
     );
   };
   const [tab, setTab] = useState<TabId>('code');
+  const [musicOn, setMusicOn] = useState(false);
+
+  useEffect(() => {
+    const go = (e: Event) => setTab((e as CustomEvent<TabId>).detail);
+    window.addEventListener('codet:goto', go);
+    return () => window.removeEventListener('codet:goto', go);
+  }, []);
   const boxRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
@@ -479,6 +488,27 @@ export default function HomePage() {
         className="relative flex min-h-112 flex-1 justify-center overflow-hidden"
       >
         {background}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[130vh]"
+          style={{
+            WebkitMaskImage:
+              'linear-gradient(to bottom, transparent, #000 35%)',
+            maskImage: 'linear-gradient(to bottom, transparent, #000 35%)',
+          }}
+        >
+          <Heatwave
+            colors={
+              theme === 'dark'
+                ? ['#1c2408', '#4d6b12', '#A8D927', '#C6F432', '#F5F5F5']
+                : ['#D4D4D8', '#C6F432', '#A8D927', '#6B8E12', '#3F5A08']
+            }
+            source="bottom"
+            speed={musicOn ? 1.8 : 0.8}
+            grain={0.15}
+          />
+        </div>
+        <MusicOrb onPlayingChange={setMusicOn} />
         <div className="relative z-10 flex w-full max-w-6xl flex-col p-4">
           <div className="h-[60vh] shrink-0" aria-hidden />
           <div ref={slotRef} className="relative flex flex-1 flex-col">
@@ -541,6 +571,7 @@ export default function HomePage() {
               </div>
             </div>
           </div>
+          <div className="h-[80vh] shrink-0" aria-hidden />
         </div>
       </div>
     );

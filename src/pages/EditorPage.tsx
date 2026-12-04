@@ -1,9 +1,28 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { AlertCircle, AlignLeft, Clock, Lightbulb, Play, Sparkles, Wrench } from 'lucide-react';
-import { formatDuration, parseErrorLocations } from '../utils/parseErrorLocations';
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import {
+  AlertCircle,
+  AlignLeft,
+  Clock,
+  Lightbulb,
+  Play,
+  Sparkles,
+  Wrench,
+} from 'lucide-react';
+import {
+  formatDuration,
+  parseErrorLocations,
+} from '../utils/parseErrorLocations';
 import { translateKey, useI18n, type Lang } from '../i18n';
 import { getLang, isLangId, type LangId } from '../data/languages';
 import { detectLangSmart } from '../utils/detectLang';
+import { clearHandoff, peekHandoff } from '../utils/runHandoff';
 import { canFormat, formatCode } from '../utils/formatCode';
 import { runAnyCode, type RunIO } from '../utils/runCode';
 import {
@@ -33,9 +52,13 @@ export default function EditorPage() {
   const { t, lang: uiLang, dir } = useI18n();
   const ui: UiLang = uiLang === 'ar' ? 'ar' : 'en';
   const ar = ui === 'ar';
-  const [code, setCode] = useState('');
-  const [lang, setLang] = useState<LangId>('python');
-  const [auto, setAuto] = useState(true); // false once the user picks a language by hand
+  const [handoff] = useState(peekHandoff); // code sent from the translator page
+  const [code, setCode] = useState(handoff?.code ?? '');
+  const [lang, setLang] = useState<LangId>(handoff?.lang ?? 'python');
+  const [auto, setAuto] = useState(!handoff); // false once the user picks a language by hand
+  useEffect(() => {
+    clearHandoff();
+  }, []);
   const [suggest, setSuggest] = useState<LangId | null>(null); // detected language waiting for the user's answer
   const [unsupportedLang, setUnsupportedLang] = useState<string | null>(null);
   const dismissed = useRef<LangId | null>(null); // language the user chose to "keep" against
@@ -197,16 +220,11 @@ export default function EditorPage() {
     }
     return getExecutionSuggestion(runDiagnostic.error, lang, ui);
   }, [runDiagnostic, code, lang, ui]);
-  const suggestions = useMemo(
-    () => {
-      if (!tipsOn) return [];
-      const local = getSuggestions(settled, lang, ui);
-      return executionSuggestion
-        ? [executionSuggestion, ...local]
-        : local;
-    },
-    [tipsOn, settled, lang, ui, executionSuggestion],
-  );
+  const suggestions = useMemo(() => {
+    if (!tipsOn) return [];
+    const local = getSuggestions(settled, lang, ui);
+    return executionSuggestion ? [executionSuggestion, ...local] : local;
+  }, [tipsOn, settled, lang, ui, executionSuggestion]);
   useEffect(() => {
     setRunDiagnostic(null);
   }, [code, lang]);
@@ -236,7 +254,9 @@ export default function EditorPage() {
   const [showOutput, setShowOutput] = useState(false);
   const [htmlPreview, setHtmlPreview] = useState<string | null>(null);
   const [local, setLocal] = useState({ busy: false, text: '' });
-  const [runStatus, setRunStatus] = useState<'idle' | 'running' | 'success' | 'error'>('idle');
+  const [runStatus, setRunStatus] = useState<
+    'idle' | 'running' | 'success' | 'error'
+  >('idle');
   const [runDurationMs, setRunDurationMs] = useState<number | null>(null);
   const [splitPercent, setSplitPercent] = useState(55);
   const splitRef = useRef<HTMLDivElement | null>(null);
@@ -349,6 +369,15 @@ export default function EditorPage() {
     }
   };
 
+  // code sent from the translator page: run it once, right after the page opens
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (!handoff || autoRan.current) return;
+    autoRan.current = true;
+    void onRun();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const clearOutput = () => {
     setLocal((current) => ({ ...current, text: '' }));
     setRunStatus('idle');
@@ -375,7 +404,8 @@ export default function EditorPage() {
   };
 
   const parsedErrors = useMemo(
-    () => (runDiagnostic?.error ? parseErrorLocations(runDiagnostic.error) : []),
+    () =>
+      runDiagnostic?.error ? parseErrorLocations(runDiagnostic.error) : [],
     [runDiagnostic],
   );
 
@@ -522,7 +552,6 @@ export default function EditorPage() {
             )}
           </span>
         )}
-
       </div>
 
       {notice && (
@@ -640,7 +669,13 @@ export default function EditorPage() {
                   value={outputText}
                   filename="output"
                   emptyTitle={t('ed.outputEmpty')}
-                  height={hasFix ? '180px' : parsedErrors.length > 0 ? '360px' : '520px'}
+                  height={
+                    hasFix
+                      ? '180px'
+                      : parsedErrors.length > 0
+                        ? '360px'
+                        : '520px'
+                  }
                   ext="txt"
                   editorLanguage="plaintext"
                   autoScrollToEnd
@@ -665,7 +700,10 @@ export default function EditorPage() {
                             ? t('ed.lineCol')
                                 .replace('{line}', String(err.line))
                                 .replace('{col}', String(err.column))
-                            : t('ed.lineOnly').replace('{line}', String(err.line))}
+                            : t('ed.lineOnly').replace(
+                                '{line}',
+                                String(err.line),
+                              )}
                         </span>
                       )}
                       <span className="font-mono text-fg break-all" dir="ltr">

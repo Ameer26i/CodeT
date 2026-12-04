@@ -6,7 +6,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AlignLeft, ArrowLeftRight, Wrench, Zap } from 'lucide-react';
+import { AlignLeft, ArrowLeftRight, Play, Wrench, Zap } from 'lucide-react';
+import { setHandoff } from '../utils/runHandoff';
 import { translateKey, useI18n } from '../i18n';
 import { getLang, isLangId, type LangId } from '../data/languages';
 import { detectLangSmart } from '../utils/detectLang';
@@ -64,6 +65,11 @@ export default function TranslatorPage() {
   const [tab, setTab] = useState<Tab>('explanation');
   const { status, result, error, run, reset } = useServiceAction();
 
+  /* ---------- the source and target languages can never be the same ---------- */
+  useEffect(() => {
+    if (from === to) setTo(from === 'javascript' ? 'python' : 'javascript');
+  }, [from, to]);
+
   /* ---------- auto-detect: suggest, never switch silently ---------- */
   const [auto, setAuto] = useState(true); // false once the user picks the source language by hand
   const [suggest, setSuggest] = useState<LangId | null>(null);
@@ -105,6 +111,8 @@ export default function TranslatorPage() {
   const acceptSuggestion = () => {
     if (suggest) {
       setFrom(suggest);
+      if (suggest === to)
+        setTo(suggest === 'javascript' ? 'python' : 'javascript');
       setSuggest(null);
     }
   };
@@ -114,6 +122,7 @@ export default function TranslatorPage() {
   };
   const pickFrom = (l: LangId) => {
     setFrom(l);
+    if (l === to) setTo(l === 'javascript' ? 'python' : 'javascript');
     setAuto(false);
     setSuggest(null);
     setUnsupportedLang(null);
@@ -199,8 +208,8 @@ export default function TranslatorPage() {
   ];
   const localWarnings = [
     L(
-      'Rule-based result: review it. Press Translate to get the AI version.',
-      'نتيجة قائمة على قواعد: راجعها. اضغط ترجمة حتى تحصل على نسخة الذكاء الاصطناعي.',
+      'Rule-based result: review it. Turn off "Instant" to get the AI version.',
+      'نتيجة قائمة على قواعد: راجعها. طفّي زر "فوري" حتى تحصل على نسخة الذكاء الاصطناعي.',
     ),
   ];
 
@@ -243,6 +252,11 @@ export default function TranslatorPage() {
     }
     setAiFor(key);
     void run({ action: 'translate', code: source, from, to });
+  };
+
+  const runResult = () => {
+    setHandoff({ code: translated, lang: to });
+    window.dispatchEvent(new CustomEvent('codet:goto', { detail: 'code' }));
   };
 
   const empty = !source.trim();
@@ -342,7 +356,13 @@ export default function TranslatorPage() {
         >
           <ArrowLeftRight className="size-4" aria-hidden />
         </button>
-        <LanguageSelector label={t('lbl.target')} value={to} onChange={setTo} />
+        <LanguageSelector
+          label={t('lbl.target')}
+          value={to}
+          onChange={(l) => {
+            if (l !== from) setTo(l); // can't pick the same language as the source
+          }}
+        />
         {usingLocal && (
           <span
             role="status"
@@ -352,12 +372,22 @@ export default function TranslatorPage() {
             {L('Instant · no AI', 'فوري · بدون ذكاء اصطناعي')}
           </span>
         )}
-        <div className="w-full sm:ms-auto sm:w-auto">
+        <div className="flex w-full items-center gap-2 sm:ms-auto sm:w-auto">
+          {translated && (
+            <button
+              type="button"
+              onClick={runResult}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-sm font-medium transition hover:bg-page"
+            >
+              <Play className="size-4" aria-hidden />
+              {L('Run result', 'تشغيل النتيجة')}
+            </button>
+          )}
           <TranslateButton
             label={t('a.translate')}
             loadingLabel={t('a.translating')}
             loading={status === 'loading'}
-            disabled={empty}
+            disabled={empty || usingLocal}
             onClick={submit}
           />
         </div>
