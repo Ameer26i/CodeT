@@ -12,7 +12,7 @@ console.warn = push;
 console.error = push;
 
 self.onmessage = async (event) => {
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
   try {
     await new AsyncFunction(event.data)();
     self.postMessage({ output: lines.join('\n') });
