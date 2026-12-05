@@ -34,7 +34,11 @@ self.onmessage = async (event) => {
   truncated = false;
   const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
   try {
-    await new AsyncFunction(event.data)();
+    const source = String(event.data)
+      .replace(/^\s*export\s+default\s+/gm, '')
+      .replace(/^\s*export\s+(?=(?:async\s+function|function|class|const|let|var|enum|abstract)\b)/gm, '')
+      .replace(/^\s*export\s*\{[^}]*\}\s*;?\s*$/gm, '');
+    await new AsyncFunction(source)();
     self.postMessage({ output: lines.join('\n') });
   } catch (error) {
     self.postMessage({

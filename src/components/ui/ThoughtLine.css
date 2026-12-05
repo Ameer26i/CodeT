@@ -31,7 +31,7 @@
     background: none;
     color: inherit;
     font: inherit;
-    text-align: left;
+    text-align: start;
     white-space: nowrap;
     outline: none;
     cursor: default;
@@ -47,7 +47,6 @@
     flex: none;
     width: 1.1em;
     height: 1.1em;
-    margin-right: 0.2em;
     color: var(--tl-glyph);
 }
 
@@ -113,6 +112,8 @@
 }
 
 .thought-line__timer {
+    direction: ltr;
+    unicode-bidi: isolate;
     font-variant-numeric: tabular-nums;
     opacity: var(--tl-timer);
     transition:
@@ -126,7 +127,7 @@
 
 .thought-line__chevron {
     display: inline-flex;
-    margin-left: 0.1em;
+    margin-inline-start: 0.1em;
     opacity: 0;
     transition:
         opacity 200ms ease,
@@ -173,7 +174,8 @@
     flex-direction: column;
     gap: 0.45em;
     width: max-content;
-    padding: 0.6em 0 0.2em 1.6em;
+    padding: 0.6em 0 0.2em;
+    padding-inline-start: 1.6em;
     font-size: 0.875em;
     font-weight: 400;
     white-space: nowrap;
@@ -228,6 +230,7 @@
 }
 
 .thought-line__step-text {
+    unicode-bidi: plaintext;
     transition: opacity var(--tl-settle) ease;
 }
 

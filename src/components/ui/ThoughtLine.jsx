@@ -40,6 +40,7 @@ export default function ThoughtLine({
     showTimer = true,
     onSettle,
     className = '',
+    dir: dirProp,
     style
 }) {
     const reduce = useReducedMotion();
@@ -52,7 +53,9 @@ export default function ThoughtLine({
     const period = reduce ? breathPeriod * 1.5 : breathPeriod;
     const trough = 1 - depth;
     const sheen = shimmer && !reduce;
-    const isRtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+    const isRtl = dirProp
+        ? dirProp === 'rtl'
+        : typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
 
     const glyphRef = useRef(null);
     const breathRef = useRef(null);
@@ -138,7 +141,7 @@ export default function ThoughtLine({
         const place = glide => {
             const active = isWorking ? workRef.current : doneRef.current;
             if (!active) return;
-            const shift = isRtl ? 0 : active.offsetWidth - stack.offsetWidth;
+            const shift = 0;
             if (!glide) t.style.transition = 'none';
             t.style.transform = `translateX(${shift}px)`;
             if (!glide) {
@@ -171,7 +174,6 @@ export default function ThoughtLine({
                 <span
                     ref={glyphRef}
                     className="thought-line__glyph"
-                    style={isRtl ? { order: -2 } : undefined}
                     aria-hidden="true"
                 >
                     {glyph === 'sparkle' ? (
@@ -181,6 +183,16 @@ export default function ThoughtLine({
                     ) : (
                         glyph
                     )}
+                </span>
+            ) : null}
+            {showTimer ? (
+                <span
+                    ref={timerRef}
+                    className="thought-line__timer"
+                    data-done={isWorking ? undefined : ''}
+                    aria-hidden="true"
+                >
+                    0.0s
                 </span>
             ) : null}
             <span ref={stackRef} className="thought-line__label" aria-hidden="true">
@@ -197,17 +209,6 @@ export default function ThoughtLine({
                     {renderLabel ? renderLabel(doneText, false) : doneText}
                 </span>
             </span>
-            {showTimer ? (
-                <span
-                    ref={timerRef}
-                    className="thought-line__timer"
-                    style={isRtl ? { order: -1 } : undefined}
-                    data-done={isWorking ? undefined : ''}
-                    aria-hidden="true"
-                >
-                    0.0s
-                </span>
-            ) : null}
             {collapsible ? (
                 <span className="thought-line__chevron" data-on={hasTrace ? '' : undefined} aria-hidden="true">
                     <HugeiconsIcon icon={ArrowDown01Icon} size="1em" strokeWidth={2.2} />
@@ -221,6 +222,7 @@ export default function ThoughtLine({
 
     return (
         <div
+            dir={isRtl ? 'rtl' : 'ltr'}
             className={`thought-line${className ? ` ${className}` : ''}`}
             data-working={isWorking ? '' : undefined}
             data-open={open && hasTrace ? '' : undefined}
