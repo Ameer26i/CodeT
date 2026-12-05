@@ -248,6 +248,7 @@ export async function runCode({ code, lang, stdin = '' }) {
         return { status: 502, body: { error: `Judge0 error: HTTP ${created.status}` } };
     }
     const { token } = await created.json();
+    console.log('token', token, 'lang id', match.id);
 
     const fields = 'stdout,stderr,compile_output,message,status';
     const maxPolls = lang === 'kotlin' ? 50 : 60;
@@ -259,8 +260,12 @@ export async function runCode({ code, lang, stdin = '' }) {
             `${base}/submissions/${token}?base64_encoded=true&fields=${fields}`,
             { headers: headers(base) },
         );
-        if (!r.ok) continue;
+        if (!r.ok) {
+            console.error('poll failed', r.status, await r.text().catch(() => ''));
+            continue;
+        }
         const s = await r.json();
+        console.log('poll', i, s.status?.id, s.status?.description);
         if (!s.status || s.status.id <= 2) continue; // 1 = queue, 2 = processing
 
         const diagnostics = [
