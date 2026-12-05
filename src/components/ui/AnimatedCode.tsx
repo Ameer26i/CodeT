@@ -367,5 +367,3 @@ export function AnimatedCode({
     </div>
   );
 }
-
-export default AnimatedCode;

@@ -9,15 +9,14 @@
  */
 
 export type UiLang = 'ar' | 'en';
-export type Severity = 'error' | 'warning' | 'info';
-
+type Severity = 'error' | 'warning' | 'info';
 export interface Issue {
     line: number;
     severity: Severity;
     message: string;
     fixed: boolean;
 }
-export interface LineFix {
+interface LineFix {
     line: number;
     from: string;
     to: string;
@@ -61,7 +60,7 @@ type AddFn = (
 ) => void;
 
 /** Map your LangId values to a family. Extend the regexes if your ids differ. */
-export function normLang(lang: string): Family {
+function normLang(lang: string): Family {
     const k = String(lang).toLowerCase().replace(/\s+/g, '');
     if (/^(cpp|c\+\+|cplusplus|cxx)$/.test(k)) return 'cpp';
     if (k === 'c') return 'c';
@@ -1339,8 +1338,8 @@ export function getExecutionSuggestion(
         title: warningOnly
             ? t('تحذير من المترجم', 'Compiler warning')
             : compilation
-              ? t('خطأ ترجمة', 'Compilation error')
-              : t('خطأ أثناء التشغيل', 'Runtime error'),
+                ? t('خطأ ترجمة', 'Compilation error')
+                : t('خطأ أثناء التشغيل', 'Runtime error'),
         detail: `${diagnostic} — ${hint}`,
     };
 }

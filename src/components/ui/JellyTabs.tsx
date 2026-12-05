@@ -16,7 +16,7 @@ import {
 } from 'motion/react';
 import './JellyTabs.css';
 
-export interface JellyTab<T extends string> {
+interface JellyTab<T extends string> {
   value: T;
   label: string;
   icon?: ReactNode;
@@ -92,7 +92,10 @@ export function JellyTabs<T extends string>({
   const widths = useRef<number[]>([]);
   const mvs = useRef<MotionTransform[]>([]);
   const reduce = useReducedMotion();
-  const at = Math.max(0, items.findIndex((item) => item.value === value));
+  const at = Math.max(
+    0,
+    items.findIndex((item) => item.value === value),
+  );
   const applied = useRef(at);
   const itemsKey = items.map((item) => item.value).join('|');
 
@@ -149,14 +152,19 @@ export function JellyTabs<T extends string>({
   const measure = () => {
     const group = groupRef.current;
     if (!group) return;
-    widths.current = chipRefs.current.map((element) => element?.offsetWidth ?? 0);
+    widths.current = chipRefs.current.map(
+      (element) => element?.offsetWidth ?? 0,
+    );
     const chipHeight = chipRefs.current[0]?.offsetHeight ?? 0;
     const maxWidth = Math.max(0, ...widths.current);
     group.style.setProperty(
       '--jr-pad-x',
       `${Math.ceil((maxWidth * 0.2 * 1.3) / 2 + 6) + 2}px`,
     );
-    group.style.setProperty('--jr-pad-y', `${Math.ceil((chipHeight * 0.2) / 2) + 2}px`);
+    group.style.setProperty(
+      '--jr-pad-y',
+      `${Math.ceil((chipHeight * 0.2) / 2) + 2}px`,
+    );
   };
 
   useLayoutEffect(() => {

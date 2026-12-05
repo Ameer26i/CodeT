@@ -3,7 +3,7 @@ import type { Key } from './index';
 export const ar: Record<Key, string> = {
   'nav.home': 'الرئيسية', 'nav.translator': 'مترجم الشيفرات', 'nav.explainer': 'شارح الشيفرات',
   'nav.fixer': 'مصلح الشيفرات', 'nav.code': 'المحرّر', 'nav.generator': 'مولّد الشيفرات', 'nav.about': 'عن المنصة',
-  'nav.menu': 'فتح القائمة', 'nav.close': 'إغلاق القائمة', 'toggle.theme': 'تبديل المظهر الداكن / الفاتح', 'toggle.lang': 'تغيير لغة الواجهة',
+  'nav.menu': 'فتح القائمة', 'nav.close': 'إغلاق القائمة', 'toggle.theme': 'تبديل المظهر الداكن / الفاتح', 'toggle.dark': 'الوضع الداكن', 'toggle.light': 'الوضع الفاتح', 'toggle.lang': 'تغيير لغة الواجهة',
   'a.copy': 'نسخ', 'a.copied': 'نُسخت الشيفرة', 'a.clear': 'مسح الكل', 'a.sample': 'إدراج مثال', 'a.download': 'تنزيل', 'a.swap': 'تبديل اللغتين',
   'a.translate': 'ترجمة الشيفرة', 'a.translating': 'جارٍ ترجمة الشيفرة', 'a.explain': 'شرح الشيفرة', 'a.explaining': 'جارٍ شرح الشيفرة…',
   'a.detect': 'فحص الأخطاء', 'a.detecting': 'جارٍ الفحص…', 'a.generate': 'توليد الشيفرة', 'a.generating': 'جارٍ توليد الشيفرة',

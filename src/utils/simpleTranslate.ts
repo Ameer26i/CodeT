@@ -17,7 +17,7 @@ import type { LangId } from '../data/languages';
  * back to the AI translator. It never guesses.
  */
 
-export type Note = { en: string; ar: string };
+type Note = { en: string; ar: string };
 export type LocalResult = { code: string; notes?: Note[] };
 
 type Ty = 'int' | 'float' | 'str' | 'bool' | 'null' | 'list' | 'dict' | 'any';
@@ -69,14 +69,6 @@ const norm = (id: string) => {
     const k = id.toLowerCase().replace(/\s+/g, '');
     return ALIAS[k] ?? k;
 };
-
-export const SIMPLE_SOURCES: readonly string[] = SOURCES;
-export const SIMPLE_TARGETS: readonly string[] = TARGETS;
-export function localSupports(from: LangId | string, to: LangId | string) {
-    const f = norm(from);
-    const t = norm(to);
-    return f !== t && SOURCES.includes(f as Src) && TARGETS.includes(t as Tg);
-}
 
 const MAX_LINES = 60;
 const MAX_CHARS = 3000;

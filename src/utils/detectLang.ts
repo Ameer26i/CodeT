@@ -51,7 +51,7 @@ function isJson(src: string) {
 }
 
 /** Most likely language, or null when unsure. */
-export function detectLang(code: string): DetectedLang | null {
+function detectLang(code: string): DetectedLang | null {
   if (code.trim().length < 6) return null;
   if (isJson(code)) return 'json';
   if (/^\s*<\?xml\b/i.test(code)) return 'xml';

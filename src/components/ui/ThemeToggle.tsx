@@ -4,8 +4,14 @@ import { useTheme } from '../../theme/ThemeContext';
 import './theme-toggle.css';
 
 const RAYS = [
-  [12, 1, 12, 3.5], [12, 20.5, 12, 23], [1, 12, 3.5, 12], [20.5, 12, 23, 12],
-  [4.2, 4.2, 6, 6], [18, 18, 19.8, 19.8], [4.2, 19.8, 6, 18], [18, 6, 19.8, 4.2],
+  [12, 1, 12, 3.5],
+  [12, 20.5, 12, 23],
+  [1, 12, 3.5, 12],
+  [20.5, 12, 23, 12],
+  [4.2, 4.2, 6, 6],
+  [18, 18, 19.8, 19.8],
+  [4.2, 19.8, 6, 18],
+  [18, 6, 19.8, 4.2],
 ];
 
 const STARS: [number, number, string, number, number, number, string][] = [
@@ -39,10 +45,25 @@ export function ThemeToggle() {
 
   return (
     <div className="theme-toggle-wrap">
-      <span className={`theme-toggle-label${showLabel ? ' show' : ''}`}>{t('toggle.theme')}</span>
-      <button type="button" onClick={onClick} aria-label={t('toggle.theme')} title={t('toggle.theme')} className="theme-toggle-btn">
+      <span className={`theme-toggle-label${showLabel ? ' show' : ''}`}>
+        {theme === 'dark' ? t('toggle.dark') : t('toggle.light')}
+      </span>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={t('toggle.theme')}
+        title={t('toggle.theme')}
+        className="theme-toggle-btn"
+      >
         <div className={`theme-icon-wrap${theme === 'dark' ? ' is-dark' : ''}`}>
-          <svg className="theme-icon-svg" viewBox="0 0 24 24" width="20" height="20" overflow="visible" aria-hidden>
+          <svg
+            className="theme-icon-svg"
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            overflow="visible"
+            aria-hidden
+          >
             <defs>
               <path
                 id="tt-sparkle"
@@ -55,7 +76,14 @@ export function ThemeToggle() {
             </g>
             <g className="sun-rays">
               {RAYS.map(([x1, y1, x2, y2], i) => (
-                <line key={i} style={{ '--stg': `${i * 0.02}s` } as CSSProperties} x1={x1} y1={y1} x2={x2} y2={y2} />
+                <line
+                  key={i}
+                  style={{ '--stg': `${i * 0.02}s` } as CSSProperties}
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                />
               ))}
             </g>
             {STARS.map(([x, y, sd, dx, dy, fs, frot], i) => (
@@ -65,7 +93,15 @@ export function ThemeToggle() {
                 className="moon-star"
                 x={x}
                 y={y}
-                style={{ '--sd': sd, '--dx': dx, '--dy': dy, '--fs': fs, '--frot': frot } as CSSProperties}
+                style={
+                  {
+                    '--sd': sd,
+                    '--dx': dx,
+                    '--dy': dy,
+                    '--fs': fs,
+                    '--frot': frot,
+                  } as CSSProperties
+                }
               />
             ))}
           </svg>

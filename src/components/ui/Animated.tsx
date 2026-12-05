@@ -82,5 +82,3 @@ export function Animated({
     </Tag>
   );
 }
-
-export default Animated;
