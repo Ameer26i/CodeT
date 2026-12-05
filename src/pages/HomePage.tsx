@@ -15,7 +15,7 @@ import EditorPage from './EditorPage';
 import TranslatorPage from './TranslatorPage';
 import GeneratorPage from './GeneratorPage';
 import GradientASCII from '../components/effects/GradientASCII';
-import Heatwave from '../components/effects/Heatwave';
+import Heatwave, { warmHeatwave } from '../components/effects/Heatwave';
 import { LOGO_LANGUAGES } from '../data/logoLanguages';
 import LogoLoop from '../components/ui/LogoLoop';
 import { LanguageToggle } from '../components/ui/LanguageToggle';
@@ -41,6 +41,12 @@ const offscreen = (side: Side, root: DOMRect, rect: DOMRect) =>
   side === 'right' ? root.right - rect.left + 8 : root.left - rect.right - 8;
 
 const SLOT_MS = 800;
+
+const SHORT_LABELS: Record<TabId, { en: string; ar: string }> = {
+  code: { en: 'Code', ar: 'كود' },
+  translator: { en: 'Translator', ar: 'مترجم' },
+  generator: { en: 'Generator', ar: 'مولّد' },
+};
 
 const HEAT_MASK = `linear-gradient(to bottom,
   transparent 0%,
@@ -77,6 +83,19 @@ type LogoLoopProps = {
 };
 
 const TypedLogoLoop = LogoLoop as unknown as ComponentType<LogoLoopProps>;
+
+let warmed = false;
+const warmUp = () => {
+  if (warmed) return;
+  warmed = true;
+  void import('@monaco-editor/react')
+    .then((m) => m.loader.init())
+    .catch(() => {});
+  const idle =
+    window.requestIdleCallback ??
+    ((cb: () => void) => window.setTimeout(cb, 200));
+  idle(() => warmHeatwave());
+};
 
 const TABS = [
   {
@@ -140,6 +159,11 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    const id = window.setTimeout(warmUp, 600);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
     setSide(dir === 'rtl' ? 'left' : 'right');
   }, [dir]);
 
@@ -193,6 +217,7 @@ export default function HomePage() {
   }, [stopScroll]);
 
   const start = () => {
+    warmUp();
     if (erasing || switching) return;
     slideOut();
     setBgHeight(rootRef.current?.clientHeight ?? null);
@@ -379,6 +404,37 @@ export default function HomePage() {
     return () => window.removeEventListener('codet:goto', go);
   }, []);
   const boxRef = useRef<HTMLDivElement>(null);
+  const tabsScrollRef = useRef<HTMLDivElement>(null);
+  const [isNarrow, setIsNarrow] = useState(
+    () => window.matchMedia('(max-width: 639px)').matches,
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = () => setIsNarrow(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // يمرّر التبويب النشط لمنتصف الشريط حتى ما ينقص في الجوال
+  useEffect(() => {
+    if (!open) return;
+    const id = window.setTimeout(() => {
+      const box = tabsScrollRef.current;
+      if (!box) return;
+      const index = TABS.findIndex((x) => x.id === tab);
+      const buttons = box.querySelectorAll<HTMLElement>('button');
+      const el = buttons[index];
+      if (!el) return;
+      const b = box.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      box.scrollTo({
+        left: box.scrollLeft + (r.left - b.left) - (b.width - r.width) / 2,
+        behavior: reducedMotion() ? 'auto' : 'smooth',
+      });
+    }, 120);
+    return () => window.clearTimeout(id);
+  }, [tab, open, dir]);
 
   useLayoutEffect(() => {
     boxAnimationRef.current = null;
@@ -557,27 +613,36 @@ export default function HomePage() {
                 aria-hidden
                 className="absolute inset-0 -z-10 bg-surface/60 backdrop-blur-xl backdrop-saturate-150"
               />
-              <div className="flex flex-wrap items-center gap-2 border-b border-black/10 p-2 dark:border-white/10">
-                <JellyTabs<TabId>
-                  items={TABS.map(({ id, Icon, en, ar }) => ({
-                    value: id,
-                    label: dir === 'rtl' ? ar : en,
-                    icon: <Icon className="size-4" />,
-                  }))}
-                  value={tab}
-                  onChange={setTab}
-                  ariaLabel={t('home.tabs')}
-                  dir={dir}
-                  chipColor="transparent"
-                  activeColor={theme === 'dark' ? '#C6F432' : '#A8D927'}
-                  textColor={theme === 'dark' ? '#A1A1AA' : '#71717A'}
-                  activeTextColor="#18181B"
-                />
+              <div className="flex items-center gap-2 border-b border-black/10 p-2 dark:border-white/10">
+                <div
+                  ref={tabsScrollRef}
+                  className="min-w-0 flex-1 overflow-x-auto scroll-smooth scrollbar-none [&::-webkit-scrollbar]:hidden max-sm:[&_button]:gap-1 max-sm:[&_button]:px-2 max-sm:[&_button]:text-[11px] max-sm:[&_svg]:size-3"
+                >
+                  <JellyTabs<TabId>
+                    items={TABS.map(({ id, Icon, en, ar }) => ({
+                      value: id,
+                      label: isNarrow
+                        ? SHORT_LABELS[id][dir === 'rtl' ? 'ar' : 'en']
+                        : dir === 'rtl'
+                          ? ar
+                          : en,
+                      icon: <Icon className="size-4" />,
+                    }))}
+                    value={tab}
+                    onChange={setTab}
+                    ariaLabel={t('home.tabs')}
+                    dir={dir}
+                    chipColor="transparent"
+                    activeColor={theme === 'dark' ? '#C6F432' : '#A8D927'}
+                    textColor={theme === 'dark' ? '#A1A1AA' : '#71717A'}
+                    activeTextColor="#18181B"
+                  />
+                </div>
                 <button
                   onClick={close}
                   aria-label="Close"
                   disabled={closing}
-                  className="ms-auto rounded-lg p-1.5 text-zinc-500 transition hover:bg-black/5 disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-white/10"
+                  className="shrink-0 rounded-lg p-1.5 text-zinc-500 transition hover:bg-black/5 disabled:pointer-events-none disabled:opacity-50 dark:hover:bg-white/10"
                 >
                   <X className="size-4" aria-hidden />
                 </button>
@@ -650,7 +715,7 @@ export default function HomePage() {
         </SpecularButton>
       </div>
       <div
-        className={`absolute inset-x-0 bottom-5 z-10 transition-opacity duration-500${soft} ${erasing ? 'pointer-events-none opacity-0' : ''}`}
+        className={`absolute inset-x-0 bottom-5 z-10 touch-pan-y select-none transition-opacity duration-500${soft} ${erasing ? 'pointer-events-none opacity-0' : ''}`}
         dir="ltr"
       >
         <TypedLogoLoop

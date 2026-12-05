@@ -586,7 +586,7 @@ export default function EditorPage() {
     <>
       <PageHeader title={t('ed.title')} desc={t('ed.desc')} />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 sm:mb-4 sm:gap-3 sm:p-3">
         <LanguageSelector
           label={t('lbl.language')}
           value={lang}
@@ -637,14 +637,16 @@ export default function EditorPage() {
           type="button"
           aria-pressed={tipsOn}
           onClick={() => setTipsOn((v) => !v)}
-          className={`ms-auto inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+          className={`ms-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
             tipsOn
               ? 'border-accent/40 bg-accent/10 text-fg'
               : 'border-line text-muted hover:bg-line hover:text-fg'
           }`}
         >
           <Sparkles className="size-3.5" aria-hidden />
-          {ar ? 'اقتراحات' : 'Suggestions'}
+          <span className="hidden sm:inline">
+            {ar ? 'اقتراحات' : 'Suggestions'}
+          </span>
           {suggestions.length > 0 && (
             <span className="rounded bg-line px-1.5 text-[11px] text-muted">
               {suggestions.length}

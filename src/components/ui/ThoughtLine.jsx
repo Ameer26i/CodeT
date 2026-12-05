@@ -52,6 +52,7 @@ export default function ThoughtLine({
     const period = reduce ? breathPeriod * 1.5 : breathPeriod;
     const trough = 1 - depth;
     const sheen = shimmer && !reduce;
+    const isRtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
 
     const glyphRef = useRef(null);
     const breathRef = useRef(null);
@@ -137,7 +138,7 @@ export default function ThoughtLine({
         const place = glide => {
             const active = isWorking ? workRef.current : doneRef.current;
             if (!active) return;
-            const shift = active.offsetWidth - stack.offsetWidth;
+            const shift = isRtl ? 0 : active.offsetWidth - stack.offsetWidth;
             if (!glide) t.style.transition = 'none';
             t.style.transform = `translateX(${shift}px)`;
             if (!glide) {
@@ -151,7 +152,7 @@ export default function ThoughtLine({
         if (workRef.current) ro.observe(workRef.current);
         if (doneRef.current) ro.observe(doneRef.current);
         return () => ro.disconnect();
-    }, [isWorking, label, doneText, fontSize, showTimer]);
+    }, [isWorking, label, doneText, fontSize, showTimer, isRtl]);
 
     useEffect(() => {
         if (isWorking) {
@@ -167,7 +168,12 @@ export default function ThoughtLine({
     const head = (
         <>
             {glyph !== 'none' ? (
-                <span ref={glyphRef} className="thought-line__glyph" aria-hidden="true">
+                <span
+                    ref={glyphRef}
+                    className="thought-line__glyph"
+                    style={isRtl ? { order: -2 } : undefined}
+                    aria-hidden="true"
+                >
                     {glyph === 'sparkle' ? (
                         <HugeiconsIcon icon={SparklesIcon} size="100%" strokeWidth={2} />
                     ) : glyph === 'dot' ? (
@@ -192,7 +198,13 @@ export default function ThoughtLine({
                 </span>
             </span>
             {showTimer ? (
-                <span ref={timerRef} className="thought-line__timer" data-done={isWorking ? undefined : ''} aria-hidden="true">
+                <span
+                    ref={timerRef}
+                    className="thought-line__timer"
+                    style={isRtl ? { order: -1 } : undefined}
+                    data-done={isWorking ? undefined : ''}
+                    aria-hidden="true"
+                >
                     0.0s
                 </span>
             ) : null}

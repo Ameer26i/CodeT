@@ -29,3 +29,4 @@ export interface HeatwaveProps {
 
 declare const Heatwave: (props: HeatwaveProps) => JSX.Element;
 export default Heatwave;
+export const warmHeatwave: () => void;

@@ -232,6 +232,30 @@ const createProgram = gl => {
     return { program, uniforms };
 };
 
+export const warmHeatwave = () => {
+    try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1;
+        canvas.height = 1;
+        const gl = canvas.getContext('webgl2');
+        if (!gl) return;
+        const scene = createProgram(gl);
+        if (scene) {
+            const vao = gl.createVertexArray();
+            gl.useProgram(scene.program);
+            gl.bindVertexArray(vao);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.finish();
+            gl.bindVertexArray(null);
+            gl.deleteVertexArray(vao);
+            gl.deleteProgram(scene.program);
+        }
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {
+        /* التسخين اختياري */
+    }
+};
+
 const placeSource = (source, aspect) => {
     if (source === 'top') return { x: 0.5, y: 0.92, angle: Math.PI, scale: 1 };
     if (source === 'left') return { x: 0.08, y: 0.5, angle: Math.PI / 2, scale: 1 / aspect };

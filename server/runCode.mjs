@@ -205,6 +205,30 @@ async function runWithPiston({ pistonUrl, code, lang, stdin }) {
     };
 }
 
+async function createSubmission(base, payload) {
+    let res = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+            res = await fetchT(`${base}/submissions?base64_encoded=true&wait=false`, {
+                method: 'POST',
+                headers: headers(base),
+                body: JSON.stringify(payload),
+            });
+            if (![502, 503, 504].includes(res.status)) return res;
+            console.error(
+                'judge0 create failed',
+                res.status,
+                (await res.clone().text().catch(() => '')).slice(0, 300),
+            );
+        } catch (error) {
+            console.error('judge0 create threw', error?.cause?.code ?? error?.message);
+            res = null;
+        }
+        await sleep(600 * (attempt + 1));
+    }
+    return res;
+}
+
 export async function runCode({ code, lang, stdin = '' }) {
     const normalizedCode = code.replace(/\r\n?/g, '\n');
     const normalizedStdin = stdin.replace(/\r\n?/g, '\n');
@@ -232,20 +256,29 @@ export async function runCode({ code, lang, stdin = '' }) {
         return { status: 400, body: { error: `No ${lang} runtime on this Judge0 server` } };
     }
 
-    const created = await fetchT(`${base}/submissions?base64_encoded=true&wait=false`, {
-        method: 'POST',
-        headers: headers(base),
-        body: JSON.stringify({
-            language_id: match.id,
-            source_code: b64(lang === 'java' ? prepareJava(normalizedCode) : normalizedCode),
-            stdin: b64(normalizedStdin),
-        }),
+    const created = await createSubmission(base, {
+        language_id: match.id,
+        source_code: b64(lang === 'java' ? prepareJava(normalizedCode) : normalizedCode),
+        stdin: b64(normalizedStdin),
     });
-    if (created.status === 429) {
+    if (created && created.status === 429) {
         return { status: 429, body: { error: 'Execution service is busy, try again in a moment.' } };
     }
-    if (!created.ok) {
-        return { status: 502, body: { error: `Judge0 error: HTTP ${created.status}` } };
+    if (!created || !created.ok) {
+        const pistonUrl = (process.env.PISTON_URL || '').replace(/\/$/, '');
+        if (pistonUrl) {
+            const fallback = await runWithPiston({
+                pistonUrl,
+                code: normalizedCode,
+                lang,
+                stdin: normalizedStdin,
+            }).catch(() => null);
+            if (fallback) return fallback;
+        }
+        return {
+            status: 502,
+            body: { error: `Judge0 error: HTTP ${created?.status ?? 'unreachable'}` },
+        };
     }
     const { token } = await created.json();
     console.log('token', token, 'lang id', match.id);
