@@ -1,3 +1,5 @@
+const fetchT = (url, options = {}, ms = 10_000) =>
+    fetch(url, { ...options, signal: AbortSignal.timeout(ms) });
 const judge0Base = () => (process.env.JUDGE0_URL || 'https://ce.judge0.com').replace(/\/$/, '');
 
 function headers(base) {
@@ -41,7 +43,7 @@ let languagesCache = null;
 let languagesCacheBase = '';
 async function languages(base) {
     if (!languagesCache || languagesCacheBase !== base) {
-        const r = await fetch(`${base}/languages`, { headers: headers(base) });
+        const r = await fetchT(`${base}/languages`, { headers: headers(base) });
         if (!r.ok) throw new Error(`Judge0 /languages: HTTP ${r.status}`);
         languagesCache = await r.json();
         languagesCacheBase = base;
@@ -100,8 +102,12 @@ export function prepareJava(code) {
         else if (match[0] === '}') depth--;
         else if (depth === 0) name = match[1];
     }
-    if (!name || name === 'Main') return code;
-    return code.replace(new RegExp(`\\b${name}\\b`, 'g'), 'Main');
+    if (!name || name === 'Main' || /\bclass\s+Main\b/.test(code)) return code;
+    const unwrapped = code.replace(
+        new RegExp(`\\bpublic\\s+((?:(?:final|abstract|strictfp)\\s+)*class\\s+${name}\\b)`),
+        '$1',
+    );
+    return `${unwrapped}\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n        ${name}.main(args);\n    }\n}\n`;
 }
 
 const PISTON_NAMES = {
@@ -134,7 +140,7 @@ let pistonRuntimesCache = null;
 let pistonRuntimesBase = '';
 async function pistonRuntimes(pistonUrl) {
     if (!pistonRuntimesCache || pistonRuntimesBase !== pistonUrl) {
-        const r = await fetch(`${pistonUrl}/api/v2/runtimes`);
+        const r = await fetchT(`${pistonUrl}/api/v2/runtimes`);
         if (!r.ok) throw new Error(`Piston /api/v2/runtimes: HTTP ${r.status}`);
         pistonRuntimesCache = await r.json();
         pistonRuntimesBase = pistonUrl;
@@ -165,7 +171,7 @@ async function runWithPiston({ pistonUrl, code, lang, stdin }) {
         .find(Boolean);
     if (!runtime) return null;
 
-    const res = await fetch(`${pistonUrl}/api/v2/execute`, {
+    const res = await fetchT(`${pistonUrl}/api/v2/execute`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -222,7 +228,7 @@ export async function runCode({ code, lang, stdin = '' }) {
         return { status: 400, body: { error: `No ${lang} runtime on this Judge0 server` } };
     }
 
-    const created = await fetch(`${base}/submissions?base64_encoded=true&wait=false`, {
+    const created = await fetchT(`${base}/submissions?base64_encoded=true&wait=false`, {
         method: 'POST',
         headers: headers(base),
         body: JSON.stringify({
@@ -244,7 +250,7 @@ export async function runCode({ code, lang, stdin = '' }) {
     const pollInterval = lang === 'kotlin' ? 800 : 600;
     for (let i = 0; i < maxPolls; i++) {
         await sleep(pollInterval);
-        const r = await fetch(
+        const r = await fetchT(
             `${base}/submissions/${token}?base64_encoded=true&fields=${fields}`,
             { headers: headers(base) },
         );

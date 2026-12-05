@@ -139,7 +139,7 @@ async function requestModel(request, model, apiKey, fetchImpl) {
           'content-type': 'application/json',
           'x-goog-api-key': apiKey,
         },
-        signal: AbortSignal.timeout(55_000),
+        signal: AbortSignal.timeout(25_000),
         body: JSON.stringify({
           systemInstruction: {
             parts: [{
@@ -195,6 +195,7 @@ export async function runGemini(request, {
     } catch (error) {
       if (!(error instanceof GeminiServiceError)) throw error;
       lastError = error;
+      console.warn(`Gemini model ${model} failed: ${error.code} (HTTP ${error.status})`);
       const canTryFallback =
         error.code === 'AI_UNAVAILABLE' || error.code === 'AI_RATE_LIMITED';
       if (!canTryFallback || index === GEMINI_MODELS.length - 1) throw error;

@@ -18,6 +18,17 @@ export function createApiHandler({
 } = {}) {
   const requestsByIp = new Map();
   const detectionRequestsByIp = new Map();
+  const runRequestsByIp = new Map();
+
+  const sweep = setInterval(() => {
+    const now = Date.now();
+    for (const map of [requestsByIp, detectionRequestsByIp, runRequestsByIp]) {
+      for (const [ip, stamps] of map) {
+        if (!stamps.some((t) => now - t < rateWindowMs)) map.delete(ip);
+      }
+    }
+  }, rateWindowMs);
+  sweep.unref?.();
 
   function sendJson(response, status, body) {
     response.writeHead(status, {
@@ -85,11 +96,18 @@ export function createApiHandler({
   }
 
   return async function handleApiRequest(request, response) {
-    const url = new URL(request.url ?? '/', 'http://localhost');
+    let url;
+    try {
+      url = new URL(request.url ?? '/', 'http://localhost');
+    } catch {
+      sendJson(response, 400, { error: 'INVALID_REQUEST' });
+      return;
+    }
 
     if (url.pathname === '/api/health' && request.method === 'GET') {
       sendJson(response, 200, {
         configured: Boolean(apiKey),
+        trustProxy,
         models: GEMINI_MODELS,
       });
       return;
@@ -119,7 +137,7 @@ export function createApiHandler({
     }
 
     if (url.pathname === '/api/run' && request.method === 'POST') {
-      if (isRateLimited(clientIp(request))) {
+      if (isRateLimited(clientIp(request), runRequestsByIp)) {
         sendJson(response, 429, {
           error: 'Too many requests, try again in a minute.',
         });

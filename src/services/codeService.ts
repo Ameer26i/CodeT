@@ -49,6 +49,7 @@ export const codeService: CodeService = {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(request),
+        signal: AbortSignal.timeout(70_000),
       });
     } catch {
       throw new CodeServiceError('AI_REQUEST_FAILED');
