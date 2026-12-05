@@ -618,25 +618,27 @@ export default function HomePage() {
                   ref={tabsScrollRef}
                   className="min-w-0 flex-1 overflow-x-auto scroll-smooth scrollbar-none [&::-webkit-scrollbar]:hidden max-sm:[&_button]:gap-1 max-sm:[&_button]:px-2 max-sm:[&_button]:text-[11px] max-sm:[&_svg]:size-3"
                 >
-                  <JellyTabs<TabId>
-                    items={TABS.map(({ id, Icon, en, ar }) => ({
-                      value: id,
-                      label: isNarrow
-                        ? SHORT_LABELS[id][dir === 'rtl' ? 'ar' : 'en']
-                        : dir === 'rtl'
-                          ? ar
-                          : en,
-                      icon: <Icon className="size-4" />,
-                    }))}
-                    value={tab}
-                    onChange={setTab}
-                    ariaLabel={t('home.tabs')}
-                    dir={dir}
-                    chipColor="transparent"
-                    activeColor={theme === 'dark' ? '#C6F432' : '#A8D927'}
-                    textColor={theme === 'dark' ? '#A1A1AA' : '#71717A'}
-                    activeTextColor="#18181B"
-                  />
+                  <div className="w-max min-w-full">
+                    <JellyTabs<TabId>
+                      items={TABS.map(({ id, Icon, en, ar }) => ({
+                        value: id,
+                        label: isNarrow
+                          ? SHORT_LABELS[id][dir === 'rtl' ? 'ar' : 'en']
+                          : dir === 'rtl'
+                            ? ar
+                            : en,
+                        icon: <Icon className="size-4" />,
+                      }))}
+                      value={tab}
+                      onChange={setTab}
+                      ariaLabel={t('home.tabs')}
+                      dir={dir}
+                      chipColor="transparent"
+                      activeColor={theme === 'dark' ? '#C6F432' : '#A8D927'}
+                      textColor={theme === 'dark' ? '#A1A1AA' : '#71717A'}
+                      activeTextColor="#18181B"
+                    />
+                  </div>
                 </div>
                 <button
                   onClick={close}

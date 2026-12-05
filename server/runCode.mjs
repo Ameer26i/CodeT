@@ -1,13 +1,18 @@
 const fetchT = (url, options = {}, ms = 10_000) =>
     fetch(url, { ...options, signal: AbortSignal.timeout(ms) });
-const judge0Base = () => (process.env.JUDGE0_URL || 'https://ce.judge0.com').replace(/\/$/, '');
+const judge0Bases = () =>
+    (process.env.JUDGE0_URL || 'https://ce.judge0.com')
+        .split(',')
+        .map((u) => u.trim().replace(/\/$/, ''))
+        .filter(Boolean);
 
 function headers(base) {
     const h = { 'Content-Type': 'application/json' };
-    if (process.env.JUDGE0_RAPIDAPI_KEY) {
+    const host = new URL(base).host;
+    if (process.env.JUDGE0_RAPIDAPI_KEY && host.endsWith('rapidapi.com')) {
         h['X-RapidAPI-Key'] = process.env.JUDGE0_RAPIDAPI_KEY;
-        h['X-RapidAPI-Host'] = new URL(base).host;
-    } else if (process.env.JUDGE0_AUTH_TOKEN) {
+        h['X-RapidAPI-Host'] = host;
+    } else if (process.env.JUDGE0_AUTH_TOKEN && host !== 'ce.judge0.com') {
         h['X-Auth-Token'] = process.env.JUDGE0_AUTH_TOKEN;
     }
     return h;
@@ -205,9 +210,103 @@ async function runWithPiston({ pistonUrl, code, lang, stdin }) {
     };
 }
 
+const WANDBOX_URL = (process.env.WANDBOX_URL || 'https://wandbox.org').replace(/\/$/, '');
+
+const WANDBOX_LANGS = {
+    c: { language: 'C', prefer: /^gcc-[\d.]+-c$/ },
+    cpp: { language: 'C++', prefer: /^gcc-[\d.]+$/ },
+    csharp: { language: 'C#', prefer: /^(dotnetcore|mono)/ },
+    cs: { language: 'C#', prefer: /^(dotnetcore|mono)/ },
+    java: { language: 'Java', prefer: /^openjdk/ },
+    go: { language: 'Go', prefer: /^go-[\d.]+$/ },
+    rust: { language: 'Rust', prefer: /^rust-[\d.]+$/ },
+    php: { language: 'PHP' },
+    ruby: { language: 'Ruby' },
+    perl: { language: 'Perl' },
+    lua: { language: 'Lua' },
+    bash: { language: 'Bash script' },
+    haskell: { language: 'Haskell' },
+    elixir: { language: 'Elixir' },
+    scala: { language: 'Scala' },
+    swift: { language: 'Swift' },
+    sql: { language: 'SQL' },
+    r: { language: 'R' },
+};
+
+let wandboxListCache = null;
+async function wandboxCompiler(lang) {
+    const spec = WANDBOX_LANGS[lang];
+    if (!spec) return null;
+    if (!wandboxListCache) {
+        const r = await fetchT(`${WANDBOX_URL}/api/list.json`);
+        if (!r.ok) throw new Error(`Wandbox list: HTTP ${r.status}`);
+        wandboxListCache = await r.json();
+    }
+    const stable = wandboxListCache
+        .filter((c) => c.language === spec.language && !/head/i.test(c.name))
+        .sort((a, b) =>
+            String(b.version).localeCompare(String(a.version), undefined, { numeric: true }),
+        );
+    return (spec.prefer && stable.find((c) => spec.prefer.test(c.name))) || stable[0] || null;
+}
+
+const WANDBOX_INFRA_ERROR = /OCI runtime error|Resource temporarily unavailable|crun:/i;
+
+async function runWithWandbox(args) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const result = await runWithWandboxOnce(args);
+        if (!result) return result;
+        const text = String(result.body?.error ?? '');
+        if (result.status === 200 && !WANDBOX_INFRA_ERROR.test(text)) return result;
+        console.error('wandbox infra error, attempt', attempt + 1, text.slice(0, 120));
+        await sleep(700 * (attempt + 1));
+    }
+    return { status: 502, body: { error: 'Wandbox is busy, try again.' } };
+}
+
+async function runWithWandboxOnce({ code, lang, stdin }) {
+    const compiler = await wandboxCompiler(lang);
+    if (!compiler) return null;
+
+    const res = await fetchT(
+        `${WANDBOX_URL}/api/compile.json`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                compiler: compiler.name,
+                code: lang === 'java' ? prepareJava(code) : code,
+                stdin,
+                save: false,
+            }),
+        },
+        30_000,
+    );
+    if (!res.ok) {
+        return { status: 502, body: { error: `Wandbox error: HTTP ${res.status}` } };
+    }
+    const data = await res.json();
+    const exitCode = Number(data.status ?? 0);
+    const diagnostics =
+        exitCode === 0
+            ? data.program_error
+            : [data.compiler_error, data.program_error].filter(Boolean).join('\n');
+    const error =
+        filterDiagnostics(lang, diagnostics || '') ||
+        (exitCode !== 0 ? `Exit code ${data.status}` : '');
+    return {
+        status: 200,
+        body: {
+            output: data.program_output ?? '',
+            error: error || undefined,
+            timedOut: /kill|term/i.test(String(data.signal ?? '')),
+        },
+    };
+}
+
 async function createSubmission(base, payload) {
     let res = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
         try {
             res = await fetchT(`${base}/submissions?base64_encoded=true&wait=false`, {
                 method: 'POST',
@@ -236,52 +335,84 @@ export async function runCode({ code, lang, stdin = '' }) {
     const re = NAMES[lang];
     if (!re) return { status: 400, body: { error: `Unsupported language: ${lang}` } };
 
-    const base = judge0Base();
-    let match = KNOWN_IDS[lang] ? { id: KNOWN_IDS[lang] } : null;
-    if (!match) {
-        const list = await languages(base);
-        match = list.filter((l) => re.test(l.name)).sort((a, b) => b.id - a.id)[0];
-    }
-    if (!match) {
-        const pistonUrl = (process.env.PISTON_URL || '').replace(/\/$/, '');
-        if (pistonUrl) {
-            const pistonResult = await runWithPiston({
+    const pistonUrl = (process.env.PISTON_URL || '').replace(/\/$/, '');
+    const tryPiston = () =>
+        pistonUrl
+            ? runWithPiston({
                 pistonUrl,
                 code: normalizedCode,
                 lang,
                 stdin: normalizedStdin,
-            });
-            if (pistonResult) return pistonResult;
+            }).catch(() => null)
+            : null;
+
+    const tryWandbox = async () => {
+        const t0 = Date.now();
+        try {
+            return await runWithWandbox({ code: normalizedCode, lang, stdin: normalizedStdin });
+        } catch (error) {
+            console.error('wandbox failed', error?.message);
+            return null;
+        } finally {
+            console.log('wandbox took', Date.now() - t0, 'ms');
         }
-        return { status: 400, body: { error: `No ${lang} runtime on this Judge0 server` } };
+    };
+
+    if ((process.env.RUN_PROVIDER || 'wandbox') === 'wandbox') {
+        const first = await tryWandbox();
+        if (first && first.status === 200) return first;
     }
 
-    const created = await createSubmission(base, {
-        language_id: match.id,
-        source_code: b64(lang === 'java' ? prepareJava(normalizedCode) : normalizedCode),
-        stdin: b64(normalizedStdin),
-    });
-    if (created && created.status === 429) {
-        return { status: 429, body: { error: 'Execution service is busy, try again in a moment.' } };
-    }
-    if (!created || !created.ok) {
-        const pistonUrl = (process.env.PISTON_URL || '').replace(/\/$/, '');
-        if (pistonUrl) {
-            const fallback = await runWithPiston({
-                pistonUrl,
-                code: normalizedCode,
-                lang,
-                stdin: normalizedStdin,
-            }).catch(() => null);
-            if (fallback) return fallback;
+    let base = null;
+    let created = null;
+    let languageId = null;
+    let lastStatus = 'unreachable';
+    let sawRuntime = false;
+    let lookupFailed = false;
+
+    for (const candidate of judge0Bases()) {
+        let id = KNOWN_IDS[lang];
+        if (!id) {
+            try {
+                const list = await languages(candidate);
+                id = list.filter((l) => re.test(l.name)).sort((a, b) => b.id - a.id)[0]?.id;
+            } catch {
+                lookupFailed = true;
+                continue;
+            }
+            if (!id) continue;
         }
-        return {
-            status: 502,
-            body: { error: `Judge0 error: HTTP ${created?.status ?? 'unreachable'}` },
-        };
+        sawRuntime = true;
+        const res = await createSubmission(candidate, {
+            language_id: id,
+            source_code: b64(lang === 'java' ? prepareJava(normalizedCode) : normalizedCode),
+            stdin: b64(normalizedStdin),
+        });
+        if (res?.ok) {
+            base = candidate;
+            created = res;
+            languageId = id;
+            break;
+        }
+        lastStatus = res?.status ?? 'unreachable';
+        console.error('judge0 base failed:', candidate, lastStatus);
+    }
+
+    if (!created) {
+        const fallback = await tryPiston();
+        if (fallback) return fallback;
+        const viaWandbox = await tryWandbox();
+        if (viaWandbox && viaWandbox.status === 200) return viaWandbox;
+        if (!sawRuntime && !lookupFailed) {
+            return { status: 400, body: { error: `No ${lang} runtime on this Judge0 server` } };
+        }
+        if (lastStatus === 429) {
+            return { status: 429, body: { error: 'Execution service is busy, try again in a moment.' } };
+        }
+        return { status: 502, body: { error: `Judge0 error: HTTP ${lastStatus}` } };
     }
     const { token } = await created.json();
-    console.log('token', token, 'lang id', match.id);
+    console.log('token', token, 'lang id', languageId);
 
     const fields = 'stdout,stderr,compile_output,message,status';
     const maxPolls = lang === 'kotlin' ? 50 : 60;

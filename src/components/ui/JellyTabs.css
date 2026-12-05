@@ -10,18 +10,17 @@
   --jr-font: 13px;
   --jr-ease: cubic-bezier(0.23, 1, 0.32, 1);
 
-  display: inline-flex;
-  flex: 0 1 auto;
+  display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 8px;
-  max-width: calc(100% - 2.5rem);
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
+  width: max-content;
+  min-width: 100%;
+  max-width: none;
+  overflow: visible;
   padding: var(--jr-pad-y) var(--jr-pad-x);
   user-select: none;
   -webkit-user-select: none;
-  scrollbar-width: none;
 }
 
 .jelly-tabs::-webkit-scrollbar {
