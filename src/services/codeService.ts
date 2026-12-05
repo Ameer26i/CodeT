@@ -6,8 +6,14 @@ export type ServiceRequest =
   | { action: 'explain'; code: string; from: LangId; explainLang: Lang }
   | { action: 'fix'; code: string; from: LangId }
   | { action: 'run'; code: string; from: LangId }
-  | { action: 'generate'; prompt: string; to: LangId };
-
+  | { action: 'generate'; prompt: string; to: LangId }
+  | {
+    action: 'ask';
+    code: string;
+    from: LangId;
+    explainLang: Lang;
+    question: string;
+  };
 export interface ServiceResult { code: string; notes: string[]; warnings: string[] }
 export interface CodeService { run(req: ServiceRequest): Promise<ServiceResult> }
 
@@ -58,10 +64,10 @@ export const codeService: CodeService = {
     if (!response.ok) {
       const code =
         typeof payload === 'object' &&
-        payload !== null &&
-        'error' in payload &&
-        typeof payload.error === 'string' &&
-        SERVICE_ERROR_CODES.has(payload.error as CodeServiceErrorCode)
+          payload !== null &&
+          'error' in payload &&
+          typeof payload.error === 'string' &&
+          SERVICE_ERROR_CODES.has(payload.error as CodeServiceErrorCode)
           ? (payload.error as CodeServiceErrorCode)
           : 'AI_REQUEST_FAILED';
       throw new CodeServiceError(code);

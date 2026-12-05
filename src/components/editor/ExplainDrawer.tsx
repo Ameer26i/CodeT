@@ -1,142 +1,372 @@
-import { useEffect, useRef } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
-import type { Lang } from '../../i18n';
+import { gsap } from 'gsap';
+import { ArrowUp, Info, X } from 'lucide-react';
+import { useI18n, type Lang } from '../../i18n';
+import { useTheme } from '../../theme/ThemeContext';
 import { CustomSelect, type SelectOption } from '../ui/CustomSelect';
+import { EmptyState, ErrorMessage } from '../feedback/States';
+import { Animated } from '../ui/Animated';
+import { AiProgress } from '../ui/AiProgress';
+
+export interface ChatMessage {
+  q: string;
+  a?: string[];
+  code?: string;
+  error?: string;
+}
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  title: string;
-  closeLabel: string;
   loading: boolean;
   error?: string;
   items: string[];
-  emptyLabel: string;
   outLang: Lang;
-  onOutLang: (lang: Lang) => void;
-  outLabel: string;
+  onOutLang: (l: Lang) => void;
+  chat: ChatMessage[];
+  asking: boolean;
+  onAsk: (question: string) => void;
 }
+
+const WIDTH = 'clamp(320px, 36vw, 460px)';
+
+const LANG_OPTIONS: readonly SelectOption<Lang>[] = [
+  { value: 'en', label: 'English' },
+  { value: 'ar', label: 'العربية' },
+];
+
+// كل نصوص الدروير تتبع لغة الشرح المختارة
+const STR = {
+  en: {
+    title: 'Explanation',
+    explainIn: 'Explain in',
+    close: 'Close',
+    empty: 'Nothing to explain yet.',
+    placeholder: 'Ask something about your code…',
+    send: 'Send',
+    thinking: 'Thinking…',
+    thought: 'Thought for',
+    explainSteps: [
+      'Reading your code',
+      'Analyzing the logic',
+      'Writing the explanation',
+    ],
+    askSteps: [
+      'Reading your question',
+      'Analyzing the code',
+      'Writing the answer',
+    ],
+  },
+  ar: {
+    title: 'الشرح',
+    explainIn: 'اشرح بـ',
+    close: 'إغلاق',
+    empty: 'ماكو شي للشرح لحد الآن.',
+    placeholder: 'اسأل عن شي بالكود…',
+    send: 'إرسال',
+    thinking: 'يفكر…',
+    thought: 'فكّر لمدة',
+    explainSteps: ['قراءة الكود', 'تحليل المنطق', 'كتابة الشرح'],
+    askSteps: ['قراءة سؤالك', 'تحليل الكود', 'كتابة الجواب'],
+  },
+} as const;
 
 export function ExplainDrawer({
   open,
   onClose,
-  title,
-  closeLabel,
   loading,
   error,
   items,
-  emptyLabel,
   outLang,
   onOutLang,
-  outLabel,
+  chat,
+  asking,
+  onAsk,
 }: Props) {
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const outputLanguages: SelectOption<Lang>[] = [
-    { value: 'en', label: 'English' },
-    { value: 'ar', label: 'العربية' },
-  ];
+  const { dir } = useI18n();
+  const { theme } = useTheme();
+  const s = outLang === 'ar' ? STR.ar : STR.en;
+  const panelDir = outLang === 'ar' ? 'rtl' : 'ltr';
+  const side = dir === 'rtl' ? 'left' : 'right';
+  const off = side === 'right' ? 100 : -100;
+  const pos = side === 'right' ? 'right-0' : 'left-0';
+  const layerColors =
+    theme === 'dark' ? ['#303136', '#C6F432'] : ['#D4D4D8', '#A8D927'];
 
-  const close = () => {
-    const target = returnFocusRef.current;
-    if (target?.isConnected) target.focus();
-    onCloseRef.current();
-  };
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
+  const tlRef = useRef<gsap.core.Animation | null>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const prevLoading = useRef(loading);
+  const prevChatLen = useRef(chat.length);
+  const [draft, setDraft] = useState('');
 
+  const getLayers = () =>
+    gsap.utils.toArray<HTMLElement>('.sp-layer', wrapRef.current);
+
+  // الوضع الابتدائي: كلشي برا الشاشة ومخفي
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const isOpen = openRef.current;
+    gsap.set([...getLayers(), panel], { xPercent: isOpen ? 0 : off });
+    gsap.set(panel, { visibility: isOpen ? 'visible' : 'hidden' });
+  }, [off]);
+
+  // فتح / غلق
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const layers = getLayers();
+    tlRef.current?.kill();
+
+    if (open) {
+      gsap.set(panel, { visibility: 'visible' });
+      const els = Array.from(contentRef.current?.children ?? []);
+      gsap.set(els, { y: 30, opacity: 0 });
+
+      const tl = gsap.timeline();
+      layers.forEach((l, i) =>
+        tl.to(l, { xPercent: 0, duration: 0.5, ease: 'power4.out' }, i * 0.07),
+      );
+      const t0 = layers.length * 0.07 + 0.08;
+      tl.to(panel, { xPercent: 0, duration: 0.65, ease: 'power4.out' }, t0);
+      tl.to(
+        els,
+        { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out', stagger: 0.09 },
+        t0 + 0.15,
+      );
+      tlRef.current = tl;
+    } else {
+      tlRef.current = gsap.to([...layers, panel], {
+        xPercent: off,
+        duration: 0.32,
+        ease: 'power3.in',
+        overwrite: 'auto',
+        onComplete: () => {
+          gsap.set(panel, { visibility: 'hidden' });
+        },
+      });
+    }
+  }, [open, off]);
+
+  // لما يخلص الـ loading (مثلاً بعد تبديل لغة الشرح) العناصر الجديدة تطلع بستاغر
+  useEffect(() => {
+    const was = prevLoading.current;
+    prevLoading.current = loading;
+    if (!open || !was || loading) return;
+    const els = Array.from(contentRef.current?.children ?? []);
+    gsap.fromTo(
+      els,
+      { y: 20, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.5, ease: 'power3.out', stagger: 0.08 },
+    );
+  }, [loading, open]);
+
+  // رسالة جديدة بالمحادثة: انميشن + سكرول لتحت
+  useEffect(() => {
+    if (chat.length > prevChatLen.current) {
+      const el = chatRef.current?.lastElementChild;
+      if (el) {
+        gsap.fromTo(
+          el,
+          { y: 16, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' },
+        );
+      }
+    }
+    prevChatLen.current = chat.length;
+    const box = scrollRef.current;
+    box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+  }, [chat]);
+
+  // Escape يسكّر الدروير (إذا قائمة اللغة مفتوحة يسكّر القائمة بس)
   useEffect(() => {
     if (!open) return;
-    const activeElement = document.activeElement;
-    returnFocusRef.current =
-      activeElement instanceof HTMLElement ? activeElement : null;
-    closeButtonRef.current?.focus();
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('[role="listbox"]')) return;
+      onClose();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open, onClose]);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const q = draft.trim();
+    if (!q || asking) return;
+    onAsk(q);
+    setDraft('');
+  };
 
   return createPortal(
-    <>
-      <div
-        onClick={close}
-        aria-hidden
-        className={`fixed inset-0 z-40 bg-black/40 transition-opacity duration-300 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
-      />
+    <div
+      ref={wrapRef}
+      className="pointer-events-none fixed inset-0 z-10020 overflow-hidden"
+    >
+      {layerColors.map((c, i) => (
+        <div
+          key={i}
+          aria-hidden
+          className={`sp-layer absolute top-0 ${pos} h-full`}
+          style={{ width: WIDTH, background: c }}
+        />
+      ))}
+
       <aside
+        ref={panelRef}
         role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        aria-hidden={!open}
+        aria-label={s.title}
         inert={!open}
-        className={`fixed inset-y-0 inset-e-0 z-50 flex w-full max-w-md flex-col border-s border-line bg-page shadow-2xl transition-transform duration-300 ease-out ${
-          open ? 'translate-x-0' : 'ltr:translate-x-full rtl:-translate-x-full'
-        }`}
+        dir={panelDir}
+        className={`absolute top-0 ${pos} flex h-full flex-col border-line bg-page text-fg ${
+          side === 'right' ? 'border-l' : 'border-r'
+        } ${open ? 'pointer-events-auto' : 'pointer-events-none'}`}
+        style={{ width: WIDTH }}
       >
-        <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <h2 className="text-sm font-semibold">{title}</h2>
+        {/* الهيدر */}
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+          <h2 className="text-sm font-semibold">{s.title}</h2>
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-muted">{outLabel}</span>
-              <CustomSelect
-                value={outLang}
-                onChange={onOutLang}
-                options={outputLanguages}
-                ariaLabel={outLabel}
-                className="py-1 text-xs"
-              />
-            </div>
+            <span className="text-xs text-muted">{s.explainIn}</span>
+            <CustomSelect<Lang>
+              value={outLang}
+              options={LANG_OPTIONS}
+              onChange={onOutLang}
+              ariaLabel={s.explainIn}
+            />
             <button
               type="button"
-              ref={closeButtonRef}
-              onClick={close}
-              aria-label={closeLabel}
-              className="rounded-md p-1 text-muted transition hover:bg-line hover:text-fg"
+              onClick={onClose}
+              aria-label={s.close}
+              className="rounded-lg p-1.5 text-muted transition hover:bg-line hover:text-fg"
             >
               <X className="size-4" aria-hidden />
             </button>
           </div>
-        </header>
-
-        <div
-          className="flex-1 space-y-3 overflow-y-auto p-4"
-          dir={outLang === 'ar' ? 'rtl' : 'ltr'}
-        >
-          {loading &&
-            [0, 1, 2].map((item) => (
-              <div
-                key={item}
-                className="h-16 animate-pulse rounded-xl bg-line/60"
-              />
-            ))}
-          {error && <p className="text-sm text-danger">{error}</p>}
-          {!loading && !error && items.length === 0 && (
-            <p className="text-sm text-muted">{emptyLabel}</p>
-          )}
-          {!loading &&
-            items.map((text, index) => (
-              <div
-                key={`${index}-${text}`}
-                style={{
-                  transitionDelay: open ? `${200 + index * 120}ms` : '0ms',
-                }}
-                className={`flex gap-3 rounded-xl border border-line bg-surface p-3 text-sm transition duration-500 ${
-                  open ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
-                }`}
-              >
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-line text-xs font-semibold">
-                  {index + 1}
-                </span>
-                <p className="leading-relaxed">{text}</p>
-              </div>
-            ))}
         </div>
+
+        {/* الشرح + المحادثة */}
+        <div
+          ref={scrollRef}
+          data-lenis-prevent
+          className="flex-1 overflow-y-auto overscroll-contain p-4"
+        >
+          {/* كل child مباشر هنا ياخذ stagger */}
+          <div ref={contentRef} className="flex flex-col gap-3">
+            {error ? (
+              <ErrorMessage message={error} />
+            ) : loading ? (
+              <div className="rounded-xl border border-line bg-surface px-4 py-3">
+                <AiProgress
+                  loading
+                  steps={[...s.explainSteps]}
+                  label={s.thinking}
+                  doneLabel={s.thought}
+                />
+              </div>
+            ) : items.length > 0 ? (
+              items.map((text, i) => (
+                <div
+                  key={i}
+                  className="flex gap-2 rounded-xl border border-line bg-surface p-4 text-sm leading-6"
+                >
+                  <Info
+                    className="mt-1 size-4 shrink-0 text-muted"
+                    aria-hidden
+                  />
+                  <Animated text={text} speed={12} />
+                </div>
+              ))
+            ) : (
+              <EmptyState title={s.empty} />
+            )}
+          </div>
+
+          {chat.length > 0 && (
+            <div
+              ref={chatRef}
+              className="mt-5 flex flex-col gap-4 border-t border-line pt-4"
+            >
+              {chat.map((m, i) => (
+                <div key={i} className="flex flex-col gap-2">
+                  <div className="max-w-[85%] self-end whitespace-pre-wrap wrap-break-word rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-sm leading-6">
+                    {m.q}
+                  </div>
+                  {m.error ? (
+                    <ErrorMessage message={m.error} />
+                  ) : m.a !== undefined ? (
+                    <div className="rounded-xl border border-line bg-surface p-4 text-sm leading-6">
+                      {m.a.map((p, j) => (
+                        <Animated
+                          as="p"
+                          key={j}
+                          text={p}
+                          speed={10}
+                          className={j ? 'mt-2' : ''}
+                        />
+                      ))}
+                      {m.code && (
+                        <pre
+                          dir="ltr"
+                          className="mt-2 overflow-x-auto rounded-lg border border-line bg-page p-3 font-mono text-xs leading-5"
+                        >
+                          <Animated text={m.code} speed={6} dir="ltr" />
+                        </pre>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-line bg-surface px-4 py-3">
+                      <AiProgress
+                        loading
+                        steps={[...s.askSteps]}
+                        label={s.thinking}
+                        doneLabel={s.thought}
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* مربع السؤال */}
+        <form
+          onSubmit={submit}
+          className="flex items-center gap-2 border-t border-line p-3"
+        >
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            maxLength={2000}
+            dir="auto"
+            placeholder={s.placeholder}
+            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none transition focus:border-accent"
+          />
+          <button
+            type="submit"
+            aria-label={s.send}
+            disabled={!draft.trim() || asking}
+            className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg transition hover:opacity-90 disabled:opacity-50"
+          >
+            <ArrowUp className="size-4" aria-hidden />
+          </button>
+        </form>
       </aside>
-    </>,
+    </div>,
     document.body,
   );
 }

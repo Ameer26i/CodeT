@@ -23,6 +23,8 @@ import type { ToolbarAction } from '../components/editor/EditorToolbar';
 import { EmptyState, ErrorMessage } from '../components/feedback/States';
 import { TranslateButton } from '../components/ui/TranslateButton';
 import { PageHeader } from '../components/ui/PageHeader';
+import { AnimatedCode } from '../components/ui/AnimatedCode';
+import { usePersistedState } from '../hooks/usePersistedState';
 
 type Tab = 'explanation' | 'warnings' | 'status' | 'compare';
 const TABS: {
@@ -59,9 +61,9 @@ export default function TranslatorPage() {
   const { t, lang: uiLang } = useI18n();
   const L = (en: string, ar: string) => (uiLang === 'ar' ? ar : en);
 
-  const [from, setFrom] = useState<LangId>('python');
-  const [to, setTo] = useState<LangId>('javascript');
-  const [source, setSource] = useState('');
+  const [from, setFrom] = usePersistedState<LangId>('tr.from', 'python');
+  const [to, setTo] = usePersistedState<LangId>('tr.to', 'javascript');
+  const [source, setSource] = usePersistedState('tr.source', '');
   const [tab, setTab] = useState<Tab>('explanation');
   const { status, result, error, run, reset } = useServiceAction();
 
@@ -194,6 +196,13 @@ export default function TranslatorPage() {
   );
   const key = `${from}|${to}|${source}`;
   const aiFresh = !!result && aiFor === key;
+
+  const [typing, setTyping] = useState(false);
+  const [revealEnd, setRevealEnd] = useState(false); // المحرر يفتح على آخر الكود بعد الأنميشن
+  useEffect(() => {
+    setTyping(aiFresh && !!result?.code);
+    setRevealEnd(false);
+  }, [aiFresh, result?.code]);
   const usingLocal = !!local && !aiFresh;
   const translated = usingLocal ? local.code : (result?.code ?? '');
   const shownStatus: Status =
@@ -428,14 +437,27 @@ export default function TranslatorPage() {
           onChange={setSource}
           actions={[...tools, ...sourceActions]}
         />
-        <ResultPanel
-          title={t('lbl.translated')}
-          lang={to}
-          value={translated}
-          filename="translated"
-          emptyTitle={t('tr.empty')}
-          emptyBody={t('tr.emptyBody')}
-        />
+        {typing ? (
+          <AnimatedCode
+            code={translated}
+            language={to}
+            className="h-130"
+            onDone={() => {
+              setRevealEnd(true);
+              setTyping(false);
+            }}
+          />
+        ) : (
+          <ResultPanel
+            title={t('lbl.translated')}
+            lang={to}
+            value={translated}
+            filename="translated"
+            emptyTitle={t('tr.empty')}
+            emptyBody={t('tr.emptyBody')}
+            autoScrollToEnd={revealEnd}
+          />
+        )}
       </div>
 
       {fixer.result && (

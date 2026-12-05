@@ -1,0 +1,56 @@
+@keyframes animated-glow {
+    0% {
+        opacity: 0;
+        color: #c6f432;
+        text-shadow: 0 0 14px #c6f432, 0 0 30px rgba(198, 244, 50, 0.8);
+    }
+
+    15% {
+        opacity: 1;
+        color: #c6f432;
+        text-shadow: 0 0 14px #c6f432, 0 0 30px rgba(198, 244, 50, 0.8);
+    }
+
+    45% {
+        color: #7ce04a;
+        text-shadow: 0 0 10px rgba(124, 224, 74, 0.6);
+    }
+
+    75% {
+        color: #d9f99d;
+        text-shadow: 0 0 4px rgba(198, 244, 50, 0.25);
+    }
+
+    100% {
+        text-shadow: 0 0 0 transparent;
+    }
+}
+
+.animated-char {
+    animation: animated-glow 1800ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animated-caret {
+    display: inline-block;
+    width: 0.5ch;
+    height: 1em;
+    margin-inline-start: 1px;
+    vertical-align: text-bottom;
+    background: #c6f432;
+    box-shadow: 0 0 10px #c6f432;
+    animation: animated-blink 0.7s steps(1) infinite;
+}
+
+@keyframes animated-blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .animated-char,
+    .animated-caret {
+        animation: none;
+    }
+}

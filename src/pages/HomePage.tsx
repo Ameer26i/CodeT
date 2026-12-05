@@ -42,6 +42,25 @@ const offscreen = (side: Side, root: DOMRect, rect: DOMRect) =>
 
 const SLOT_MS = 800;
 
+const HEAT_MASK = `linear-gradient(to bottom,
+  transparent 0%,
+  rgba(0,0,0,0.02) 10%,
+  rgba(0,0,0,0.08) 18%,
+  rgba(0,0,0,0.2) 26%,
+  rgba(0,0,0,0.4) 34%,
+  rgba(0,0,0,0.65) 44%,
+  rgba(0,0,0,0.85) 54%,
+  rgba(0,0,0,0.96) 64%,
+  #000 75%)`;
+
+const BG_MASK = `linear-gradient(to bottom,
+  #000 calc(100% - var(--bg-fade)),
+  rgba(0,0,0,0.85) calc(100% - var(--bg-fade) * 0.8),
+  rgba(0,0,0,0.6) calc(100% - var(--bg-fade) * 0.6),
+  rgba(0,0,0,0.3) calc(100% - var(--bg-fade) * 0.4),
+  rgba(0,0,0,0.1) calc(100% - var(--bg-fade) * 0.2),
+  transparent 100%)`;
+
 type LogoLoopProps = {
   logos: typeof LOGO_LANGUAGES;
   speed: number;
@@ -456,14 +475,12 @@ export default function HomePage() {
       style={
         {
           height: bgHeight ?? '100%',
-          '--bg-fade': morphed ? '60vh' : '0px',
+          '--bg-fade': morphed ? '80vh' : '0px',
           transition: morphed
             ? '--bg-fade 0.6s cubic-bezier(0.2, 0.7, 0.2, 1)'
             : '--bg-fade 0.6s ease-in 0.6s',
-          WebkitMaskImage:
-            'linear-gradient(to bottom, #000 calc(100% - var(--bg-fade)), transparent 100%)',
-          maskImage:
-            'linear-gradient(to bottom, #000 calc(100% - var(--bg-fade)), transparent 100%)',
+          WebkitMaskImage: BG_MASK,
+          maskImage: BG_MASK,
         } as CSSProperties
       }
     >
@@ -492,9 +509,8 @@ export default function HomePage() {
           aria-hidden
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[130vh]"
           style={{
-            WebkitMaskImage:
-              'linear-gradient(to bottom, transparent, #000 35%)',
-            maskImage: 'linear-gradient(to bottom, transparent, #000 35%)',
+            WebkitMaskImage: HEAT_MASK,
+            maskImage: HEAT_MASK,
           }}
         >
           <Heatwave
@@ -539,7 +555,7 @@ export default function HomePage() {
             >
               <div
                 aria-hidden
-                className="absolute inset-0 -z-10 bg-surface/95"
+                className="absolute inset-0 -z-10 bg-surface/60 backdrop-blur-xl backdrop-saturate-150"
               />
               <div className="flex flex-wrap items-center gap-2 border-b border-black/10 p-2 dark:border-white/10">
                 <JellyTabs<TabId>

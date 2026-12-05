@@ -13,10 +13,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@hugeicons/core-free-icons": "^4.4.0",
+    "@hugeicons/react": "^1.1.10",
     "@monaco-editor/react": "^4.7.0",
     "@vscode/vscode-languagedetection": "^1.0.23",
     "@wasm-fmt/clang-format": "^23.1.6",
     "@wasm-fmt/ruff_fmt": "^0.15.20",
+    "gsap": "^3.15.1",
     "lenis": "^1.3.30",
     "lucide-react": "^1.85.0",
     "monaco-editor": "^0.58.0",

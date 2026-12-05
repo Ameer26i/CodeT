@@ -41,20 +41,28 @@ import { LanguageSelector } from '../components/language/LanguageSelector';
 import { CodePanel } from '../components/editor/CodePanel';
 import { ResultPanel } from '../components/editor/ResultPanel';
 import { ExplanationPanel } from '../components/editor/ExplanationPanel';
-import { ExplainDrawer } from '../components/editor/ExplainDrawer';
+import {
+  ExplainDrawer,
+  type ChatMessage,
+} from '../components/editor/ExplainDrawer';
 import { HtmlPreviewPanel } from '../components/editor/HtmlPreviewPanel';
 import { SuggestionsPanel } from '../components/editor/SuggestionsPanel';
 import type { ToolbarAction } from '../components/editor/EditorToolbar';
 import { ErrorMessage } from '../components/feedback/States';
 import { PageHeader } from '../components/ui/PageHeader';
+import { usePersistedState } from '../hooks/usePersistedState';
 
 export default function EditorPage() {
   const { t, lang: uiLang, dir } = useI18n();
   const ui: UiLang = uiLang === 'ar' ? 'ar' : 'en';
   const ar = ui === 'ar';
   const [handoff] = useState(peekHandoff); // code sent from the translator page
-  const [code, setCode] = useState(handoff?.code ?? '');
-  const [lang, setLang] = useState<LangId>(handoff?.lang ?? 'python');
+  const [code, setCode] = usePersistedState('code.source', '', handoff?.code);
+  const [lang, setLang] = usePersistedState<LangId>(
+    'code.lang',
+    'python',
+    handoff?.lang,
+  );
   const [auto, setAuto] = useState(!handoff); // false once the user picks a language by hand
   useEffect(() => {
     clearHandoff();
@@ -234,25 +242,103 @@ export default function EditorPage() {
 
   /* ---------- Explainer (side drawer) ---------- */
   const explainer = useServiceAction();
+  const asker = useServiceAction();
   const [drawer, setDrawer] = useState(false);
   const [outLang, setOutLang] = useState<Lang>(uiLang);
-  const onExplain = () => {
-    setDrawer(true);
+  const [chat, setChat] = useState<ChatMessage[]>([]);
+  const pendingQ = useRef(false);
+
+  // كاش الشرح: المفتاح = لغة الشرح + لغة البرمجة + الكود
+  const explainCache = useRef(new Map<string, string[]>());
+  const [cachedNotes, setCachedNotes] = useState<string[] | null>(null);
+  const pendingKey = useRef<string | null>(null);
+  const keyFor = (l: Lang) => `${l}|${lang}|${code}`;
+
+  const runExplain = (l: Lang) => {
+    const key = keyFor(l);
+    const hit = explainCache.current.get(key);
+    if (hit) {
+      pendingKey.current = null;
+      setCachedNotes(hit); // نفس الشرح، بدون طلب جديد
+      return;
+    }
+    pendingKey.current = key;
+    setCachedNotes(null);
     void explainer.run({
       action: 'explain',
       code,
       from: lang,
-      explainLang: outLang,
+      explainLang: l,
     });
   };
-  const explainItems = (explainer.result?.notes ?? []).map((message) =>
-    translateKey(outLang, message),
+  const onExplain = () => {
+    setDrawer(true);
+    runExplain(outLang);
+  };
+  // تبديل لغة الشرح: إذا مخزّن يطلع فوراً، وإلا يولّد
+  const changeOutLang = (l: Lang) => {
+    if (l === outLang) return;
+    setOutLang(l);
+    runExplain(l);
+  };
+
+  // لما يخلص التوليد، خزّن النتيجة
+  useEffect(() => {
+    if (explainer.status === 'done' && explainer.result && pendingKey.current) {
+      explainCache.current.set(pendingKey.current, explainer.result.notes);
+      pendingKey.current = null;
+    }
+  }, [explainer.status, explainer.result]);
+  const onAsk = (question: string) => {
+    pendingQ.current = true;
+    setChat((c) => [...c, { q: question }]);
+    void asker.run({
+      action: 'ask',
+      code,
+      from: lang,
+      explainLang: outLang,
+      question,
+    });
+  };
+  useEffect(() => {
+    if (!pendingQ.current) return;
+    if (asker.status === 'done' && asker.result) {
+      pendingQ.current = false;
+      const { notes, code: snippet } = asker.result;
+      setChat((c) =>
+        c.map((m, i) =>
+          i === c.length - 1
+            ? {
+                ...m,
+                a: notes.map((n) => translateKey(outLang, n)),
+                code: snippet || undefined,
+              }
+            : m,
+        ),
+      );
+    } else if (asker.status === 'error') {
+      pendingQ.current = false;
+      setChat((c) =>
+        c.map((m, i) =>
+          i === c.length - 1
+            ? {
+                ...m,
+                error: asker.error ?? translateKey(outLang, 'err.service'),
+              }
+            : m,
+        ),
+      );
+    }
+  }, [asker.status, asker.result, asker.error, outLang]);
+  const explainItems = (cachedNotes ?? explainer.result?.notes ?? []).map(
+    (message) => translateKey(outLang, message),
   );
 
   /* ---------- Run (the result panel appears only after pressing Run) ---------- */
   const remote = useServiceAction();
   const [showOutput, setShowOutput] = useState(false);
   const [htmlPreview, setHtmlPreview] = useState<string | null>(null);
+  const [previewMode, setPreviewMode] = useState(false); // جافاسكربت يحتاج صفحة (DOM)
   const [local, setLocal] = useState({ busy: false, text: '' });
   const [runStatus, setRunStatus] = useState<
     'idle' | 'running' | 'success' | 'error'
@@ -304,6 +390,7 @@ export default function EditorPage() {
 
   const onRun = async () => {
     setShowOutput(true);
+    setPreviewMode(false);
     setRunDiagnostic(null);
     setRunStatus('running');
     setRunDurationMs(null);
@@ -311,6 +398,7 @@ export default function EditorPage() {
     const detected = auto ? await detectLangSmart(code) : null;
     if (detected && !isLangId(detected)) {
       setHtmlPreview(null);
+      setPreviewMode(false);
       setRunStatus('error');
       setRunDurationMs(Math.round(performance.now() - startedAt));
       setLocal({
@@ -346,6 +434,23 @@ export default function EditorPage() {
     try {
       const result = await runAnyCode(code, runLang, io);
       const elapsed = Math.round(performance.now() - startedAt);
+      // الكود يحتاج DOM والـ Worker ما عنده: نشغله داخل iframe
+      if (
+        runLang === 'javascript' &&
+        result.error &&
+        /\b(document|window|localStorage|sessionStorage) is not defined/.test(
+          result.error,
+        )
+      ) {
+        setHtmlPreview(
+          `<!doctype html><meta charset="utf-8"><body><script>\n${code.replace(/<\/script/gi, '<\\/script')}\n</script></body>`,
+        );
+        setPreviewMode(true);
+        setLocal({ busy: false, text: '' });
+        setRunStatus('success');
+        setRunDurationMs(elapsed);
+        return;
+      }
       setRunDurationMs(elapsed);
       if (result.error) {
         setRunDiagnostic({ code, lang: runLang, error: result.error });
@@ -426,6 +531,12 @@ export default function EditorPage() {
     setFixResult(null);
     remote.reset();
     explainer.reset();
+    explainCache.current.clear();
+    setCachedNotes(null);
+    pendingKey.current = null;
+    asker.reset();
+    pendingQ.current = false;
+    setChat([]);
   };
   const sourceActions = useSourceActions({
     value: code,
@@ -660,7 +771,7 @@ export default function EditorPage() {
               </div>
             )}
             {showOutput &&
-              (lang === 'html' ? (
+              (lang === 'html' || previewMode ? (
                 <HtmlPreviewPanel source={htmlPreview ?? ''} />
               ) : (
                 <ResultPanel
@@ -813,19 +924,18 @@ export default function EditorPage() {
       <ExplainDrawer
         open={drawer}
         onClose={() => setDrawer(false)}
-        title={t('ex.output')}
-        closeLabel={t('ed.close')}
-        loading={explainer.status === 'loading'}
+        loading={!cachedNotes && explainer.status === 'loading'}
         error={
-          explainer.status === 'error'
-            ? (explainer.error ?? t('err.service'))
+          !cachedNotes && explainer.status === 'error'
+            ? (explainer.error ?? translateKey(outLang, 'err.service'))
             : undefined
         }
         items={explainItems}
-        emptyLabel={t('ex.empty')}
         outLang={outLang}
-        onOutLang={setOutLang}
-        outLabel={t('lbl.explainIn')}
+        onOutLang={changeOutLang}
+        chat={chat}
+        asking={asker.status === 'loading'}
+        onAsk={onAsk}
       />
     </>
   );

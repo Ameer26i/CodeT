@@ -59,6 +59,12 @@ export function validateServiceRequest(request) {
     case 'explain':
       return validCode(request.code) && validLanguage(request.from) &&
         (request.explainLang === 'en' || request.explainLang === 'ar');
+    case 'ask':
+      return validCode(request.code) && validLanguage(request.from) &&
+        (request.explainLang === 'en' || request.explainLang === 'ar') &&
+        typeof request.question === 'string' &&
+        request.question.trim().length > 0 &&
+        request.question.length <= 2_000;
     case 'fix':
     case 'run':
       return validCode(request.code) && validLanguage(request.from);
@@ -77,6 +83,8 @@ function makePrompt(request) {
       return `Translate the following ${languageLabel(request.from)} program to ${languageLabel(request.to)}. Preserve behavior and return the complete translated program.\n\n<source>\n${code}\n</source>`;
     case 'explain':
       return `Explain this ${languageLabel(request.from)} program in ${request.explainLang === 'ar' ? 'Arabic' : 'English'}. Put a concise explanation in notes and leave code empty.\n\n<source>\n${code}\n</source>`;
+    case 'ask':
+      return `Answer the user's question about this ${languageLabel(request.from)} program in ${request.explainLang === 'ar' ? 'Arabic' : 'English'}. Be concise and precise. Put the answer in notes (one or more short paragraphs). Leave code empty unless a short code snippet is essential to the answer.\n\n<source>\n${code}\n</source>\n\n<question>\n${request.question}\n</question>`;
     case 'fix':
       return `Find and fix bugs in this ${languageLabel(request.from)} program. Preserve its intended behavior. Put the complete corrected program in code, and summarize the changes in notes.\n\n<source>\n${code}\n</source>`;
     case 'run':

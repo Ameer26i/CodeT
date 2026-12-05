@@ -4,7 +4,7 @@ export const en = {
   'nav.menu': 'Open menu', 'nav.close': 'Close menu', 'toggle.theme': 'Toggle dark / light theme', 'toggle.lang': 'Switch interface language',
   'a.copy': 'Copy', 'a.copied': 'Copied', 'a.clear': 'Clear', 'a.sample': 'Sample', 'a.download': 'Download', 'a.swap': 'Swap languages',
   'a.translate': 'Translate', 'a.translating': 'Translating', 'a.explain': 'Explain', 'a.explaining': 'Explaining…',
-  'a.detect': 'Detect Errors', 'a.detecting': 'Checking…', 'a.generate': 'Generate', 'a.generating': 'Generating…',
+  'a.detect': 'Detect Errors', 'a.detecting': 'Checking…', 'a.generate': 'Generate', 'a.generating': 'Generating',
   'lbl.source': 'From', 'lbl.target': 'To', 'lbl.sourceCode': 'Source Code', 'lbl.translated': 'Translated Code',
   'lbl.language': 'Language', 'lbl.explainIn': 'Explain in', 'lbl.input': 'Code', 'lbl.corrected': 'Corrected Code',
   'st.idle': 'Ready', 'st.loading': 'Working…', 'st.done': 'AI result ready', 'st.error': 'Something went wrong',

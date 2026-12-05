@@ -6,7 +6,7 @@ export const ar: Record<Key, string> = {
   'nav.menu': 'فتح القائمة', 'nav.close': 'إغلاق القائمة', 'toggle.theme': 'تبديل المظهر الداكن / الفاتح', 'toggle.lang': 'تغيير لغة الواجهة',
   'a.copy': 'نسخ', 'a.copied': 'نُسخت الشيفرة', 'a.clear': 'مسح الكل', 'a.sample': 'إدراج مثال', 'a.download': 'تنزيل', 'a.swap': 'تبديل اللغتين',
   'a.translate': 'ترجمة الشيفرة', 'a.translating': 'جارٍ ترجمة الشيفرة', 'a.explain': 'شرح الشيفرة', 'a.explaining': 'جارٍ شرح الشيفرة…',
-  'a.detect': 'فحص الأخطاء', 'a.detecting': 'جارٍ الفحص…', 'a.generate': 'توليد الشيفرة', 'a.generating': 'جارٍ توليد الشيفرة…',
+  'a.detect': 'فحص الأخطاء', 'a.detecting': 'جارٍ الفحص…', 'a.generate': 'توليد الشيفرة', 'a.generating': 'جارٍ توليد الشيفرة',
   'lbl.source': 'لغة المصدر', 'lbl.target': 'اللغة المستهدفة', 'lbl.sourceCode': 'الشيفرة المصدرية', 'lbl.translated': 'الشيفرة المترجمة',
   'lbl.language': 'لغة البرمجة', 'lbl.explainIn': 'لغة الشرح', 'lbl.input': 'الشيفرة', 'lbl.corrected': 'الشيفرة المصحّحة',
   'st.idle': 'جاهز', 'st.loading': 'جارٍ المعالجة…', 'st.done': 'نتيجة الذكاء الاصطناعي جاهزة', 'st.error': 'حدث خطأ',
