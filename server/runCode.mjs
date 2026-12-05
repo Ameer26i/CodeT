@@ -41,6 +41,7 @@ const NAMES = {
 
 let languagesCache = null;
 let languagesCacheBase = '';
+const KNOWN_IDS = { cpp: 54, c: 50, java: 62, go: 60, rust: 73, php: 68 };
 async function languages(base) {
     if (!languagesCache || languagesCacheBase !== base) {
         const r = await fetchT(`${base}/languages`, { headers: headers(base) });
@@ -212,8 +213,11 @@ export async function runCode({ code, lang, stdin = '' }) {
     if (!re) return { status: 400, body: { error: `Unsupported language: ${lang}` } };
 
     const base = judge0Base();
-    const list = await languages(base);
-    const match = list.filter((l) => re.test(l.name)).sort((a, b) => b.id - a.id)[0];
+    let match = KNOWN_IDS[lang] ? { id: KNOWN_IDS[lang] } : null;
+    if (!match) {
+        const list = await languages(base);
+        match = list.filter((l) => re.test(l.name)).sort((a, b) => b.id - a.id)[0];
+    }
     if (!match) {
         const pistonUrl = (process.env.PISTON_URL || '').replace(/\/$/, '');
         if (pistonUrl) {
@@ -246,10 +250,11 @@ export async function runCode({ code, lang, stdin = '' }) {
     const { token } = await created.json();
 
     const fields = 'stdout,stderr,compile_output,message,status';
-    const maxPolls = lang === 'kotlin' ? 50 : 25;
-    const pollInterval = lang === 'kotlin' ? 800 : 600;
+    const maxPolls = lang === 'kotlin' ? 50 : 60;
+    let delay = lang === 'kotlin' ? 800 : 250;
     for (let i = 0; i < maxPolls; i++) {
-        await sleep(pollInterval);
+        await sleep(delay);
+        if (lang !== 'kotlin') delay = Math.min(Math.round(delay * 1.3), 1000);
         const r = await fetchT(
             `${base}/submissions/${token}?base64_encoded=true&fields=${fields}`,
             { headers: headers(base) },
