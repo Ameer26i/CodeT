@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { codeService, CodeServiceError, type ServiceRequest, type ServiceResult } from '../services/codeService';
 import { useI18n } from '../i18n';
 
@@ -18,13 +18,18 @@ export function useServiceAction() {
   const [status, setStatus] = useState<Status>('idle');
   const [result, setResult] = useState<ServiceResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const ticket = useRef(0);
   const run = useCallback(async (req: ServiceRequest) => {
+    const mine = ++ticket.current;
     setStatus('loading');
     setError(null);
     try {
-      setResult(await codeService.run(req));
+      const out = await codeService.run(req);
+      if (mine !== ticket.current) return; // طلب أحدث أخذ مكانه
+      setResult(out);
       setStatus('done');
     } catch (reason) {
+      if (mine !== ticket.current) return;
       setResult(null);
       setError(
         reason instanceof CodeServiceError
@@ -35,6 +40,7 @@ export function useServiceAction() {
     }
   }, [t]);
   const reset = useCallback(() => {
+    ticket.current++;
     setResult(null);
     setError(null);
     setStatus('idle');

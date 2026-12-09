@@ -244,7 +244,7 @@ export default function EditorPage() {
   const explainer = useServiceAction();
   const asker = useServiceAction();
   const [drawer, setDrawer] = useState(false);
-  const [outLang, setOutLang] = useState<Lang>(uiLang);
+  const [outLang, setOutLang] = usePersistedState<Lang>('explain.lang', uiLang);
   const [chat, setChat] = useState<ChatMessage[]>([]);
   const pendingQ = useRef(false);
 
@@ -285,7 +285,11 @@ export default function EditorPage() {
   // لما يخلص التوليد، خزّن النتيجة
   useEffect(() => {
     if (explainer.status === 'done' && explainer.result && pendingKey.current) {
-      explainCache.current.set(pendingKey.current, explainer.result.notes);
+      const notes = explainer.result.notes;
+      const wrongScript =
+        pendingKey.current.startsWith('ar|') &&
+        !notes.some((n) => /[\u0600-\u06FF]/.test(n));
+      if (!wrongScript) explainCache.current.set(pendingKey.current, notes);
       pendingKey.current = null;
     }
   }, [explainer.status, explainer.result]);

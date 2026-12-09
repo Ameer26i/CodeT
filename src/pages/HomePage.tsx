@@ -24,6 +24,7 @@ import SpecularButton from '../components/ui/SpecularButton';
 import { TypewriterGradient } from '../components/ui/TypewriterGradient';
 import { JellyTabs } from '../components/ui/JellyTabs';
 import { MusicOrb } from '../components/ui/MusicOrb';
+import TechText from '../components/ui/TechText';
 
 // Neutral ramp that ends in the accent, so the lime stays a small highlight (60-30-10).
 const DARK_COLORS = ['#303136', '#A1A1AA', '#F5F5F5', '#C6F432'];
@@ -668,7 +669,30 @@ export default function HomePage() {
       className="relative flex min-h-112 flex-1 items-center justify-center overflow-hidden"
     >
       {background}
-      <h1 className="sr-only">Code Translator</h1>
+      <div
+        className={`pointer-events-none absolute inset-x-0 top-[2%] z-10 flex justify-center transition-opacity duration-500 ${
+          erasing ? 'opacity-0' : ''
+        }`}
+        dir="ltr"
+      >
+        <div
+          className={`h-[clamp(110px,20vh,190px)] w-[min(92vw,620px)] ${
+            erasing ? 'pointer-events-none' : 'pointer-events-auto'
+          }`}
+        >
+          <TechText
+            text="Code T"
+            fontWeight={700}
+            fontSize={120}
+            reveal="letter"
+            intro="type"
+            introDuration={1.6}
+            specks={12}
+            color={theme === 'dark' ? '#F5F5F5' : '#171717'}
+            accentColor={theme === 'dark' ? '#C6F432' : '#A8D927'}
+          />
+        </div>
+      </div>
       <div
         ref={toolbarRef}
         dir="ltr"
