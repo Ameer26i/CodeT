@@ -35,7 +35,7 @@ export function EditorToolbar({
           </span>
         )}
       </div>
-      <div className="-mx-1 flex w-full items-center gap-1 overflow-x-auto px-1 pb-0.5 scrollbar-none sm:mx-0 sm:w-auto sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
+      <div className="-mx-1 flex w-full min-w-0 items-center gap-1 overflow-x-auto px-1 pb-0.5 scrollbar-none sm:mx-0 sm:w-auto sm:max-w-full sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
         {actions.map(
           ({
             key,

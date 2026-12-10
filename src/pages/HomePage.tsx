@@ -124,6 +124,10 @@ const TABS = [
 
 export default function HomePage() {
   const { t, dir, lang, setLang } = useI18n();
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
+  }, [lang, dir]);
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
   const [morphed, setMorphed] = useState(false);
@@ -681,7 +685,7 @@ export default function HomePage() {
           }`}
         >
           <TechText
-            text="Code T"
+            text="Code T_"
             fontWeight={700}
             fontSize={120}
             reveal="letter"
