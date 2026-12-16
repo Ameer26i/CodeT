@@ -18,7 +18,7 @@
     "@monaco-editor/react": "^4.7.0",
     "@vscode/vscode-languagedetection": "^1.0.23",
     "@wasm-fmt/clang-format": "^23.1.6",
-    "@wasm-fmt/ruff_fmt": "^0.15.20",
+    "@wasm-fmt/ruff_fmt": "^0.17.7",
     "gsap": "^3.15.1",
     "lenis": "^1.3.30",
     "lucide-react": "^1.85.0",
