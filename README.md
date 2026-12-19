@@ -6,7 +6,7 @@
 2. Set `GEMINI_API_KEY` in `.env` to a valid Google AI Studio key. Never put the key in frontend code or commit `.env`.
 3. Run `npm run dev`. Vite serves the app and handles `/api` requests in-process with the same handler used in production. Use `npm run dev:api` only to run the API server on its own.
 
-The app uses Gemini 4 Hydrogen (`gemini-4-hydrogen`) first and retries with Gemini 3.6 Flash (`gemini-3.6-flash`) when the primary model is unavailable or rate-limited. Requests that fail authentication are returned immediately rather than retried.
+The app uses Gemini Helium (`gemini-helium`) first and retries with Gemini 4 Hydrogen (`gemini-4-hydrogen`) when the primary model is unavailable or rate-limited. Requests that fail authentication are returned immediately rather than retried.
 
 ## API server
 

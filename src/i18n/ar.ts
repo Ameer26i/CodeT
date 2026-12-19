@@ -11,7 +11,7 @@ export const ar: Record<Key, string> = {
   'lbl.language': 'لغة البرمجة', 'lbl.explainIn': 'لغة الشرح', 'lbl.input': 'الشيفرة', 'lbl.corrected': 'الشيفرة المصحّحة',
   'st.idle': 'جاهز', 'st.loading': 'جارٍ المعالجة…', 'st.done': 'نتيجة الذكاء الاصطناعي جاهزة', 'st.error': 'حدث خطأ',
   'demo.badge': 'نسخة تجريبية', 'demo.note': 'لم يُربط المساعد الذكي بعد، لذا تُعرض نتائج تجريبية ثابتة.',
-  'ai.badge': ' Gemini AI', 'ai.note': 'تُرسل الشيفرة التي ترسلها إلى Google Gemini API. Gemini 4 Hydrogen هو الأساسي، وGemini 3.6 Flash احتياطي.',
+  'ai.badge': ' Gemini AI', 'ai.note': 'تُرسل الشيفرة التي ترسلها إلى Google Gemini API. Gemini Helium هو الأساسي، وGemini 4 Hydrogen احتياطي.',
   'ai.notConfigured': 'مفتاح Gemini غير مضبوط على الخادم. أضف GEMINI_API_KEY إلى ملف .env ثم أعد تشغيل التطبيق.',
   'ai.authFailed': 'رفض Gemini مفتاح API. استبدله بمفتاح صالح ثم أعد تشغيل خادم API.',
   'ai.rateLimited': 'تم بلوغ حد الطلبات في نموذجي Gemini. حاول مجدداً لاحقاً.',
@@ -58,5 +58,5 @@ export const ar: Record<Key, string> = {
   'about.cap4': 'توليد الشيفرة انطلاقاً من وصف مكتوب بلغة طبيعية.',
   'about.langs': 'لغات البرمجة المتاحة', 'about.project': 'عن المشروع',
   'about.p1': 'تُرسل طلبات الذكاء الاصطناعي عبر تكامل Gemini على الخادم.',
-  'about.p2': 'Gemini 4 Hydrogen هو النموذج الأساسي، وGemini 3.6 Flash احتياطي.',
+  'about.p2': 'Gemini Helium هو النموذج الأساسي، وGemini 4 Hydrogen احتياطي.',
 };

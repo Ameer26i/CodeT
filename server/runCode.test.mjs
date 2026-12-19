@@ -252,7 +252,7 @@ test('hides Dart compiler information but retains other diagnostics', async () =
     }
 });
 
-test('renames the class containing main to Main', () => {
+test('wraps the class containing main with a Main entry class', () => {
     const code = [
         'public class SimpleExample {',
         '    public static void main(String[] args) {',
@@ -264,11 +264,18 @@ test('renames the class containing main to Main', () => {
     assert.equal(
         prepareJava(code),
         [
-            'public class Main {',
+            'class SimpleExample {',
             '    public static void main(String[] args) {',
-            '        Main example = new Main();',
+            '        SimpleExample example = new SimpleExample();',
             '    }',
             '}',
+            '',
+            'public class Main {',
+            '    public static void main(String[] args) throws Exception {',
+            '        SimpleExample.main(args);',
+            '    }',
+            '}',
+            '',
         ].join('\n'),
     );
 });
@@ -372,5 +379,18 @@ test('normalizes CRLF line endings before submitting code and stdin', async () =
 
 test('ignores nested classes declared before main', () => {
     const code = 'public class App { static class Node {} public static void main(String[] a) {} }';
-    assert.equal(prepareJava(code), code.replace(/\bApp\b/g, 'Main'));
+
+    assert.equal(
+        prepareJava(code),
+        [
+            'class App { static class Node {} public static void main(String[] a) {} }',
+            '',
+            'public class Main {',
+            '    public static void main(String[] args) throws Exception {',
+            '        App.main(args);',
+            '    }',
+            '}',
+            '',
+        ].join('\n'),
+    );
 });

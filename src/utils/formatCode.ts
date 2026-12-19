@@ -63,7 +63,7 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 
 // ruff يرفض الكود إذا فيه "unexpected indent": نرجع السطر لمستوى السطر السابق
-function fixUnexpectedIndent(code: string, message: string): string | null {
+export function fixUnexpectedIndent(code: string, message: string): string | null {
   const m = /Unexpected indentation at byte range (\d+)\.\.(\d+)/.exec(message);
   if (!m) return null;
   const bytes = enc.encode(code);

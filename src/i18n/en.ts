@@ -9,7 +9,7 @@ export const en = {
   'lbl.language': 'Language', 'lbl.explainIn': 'Explain in', 'lbl.input': 'Code', 'lbl.corrected': 'Corrected Code',
   'st.idle': 'Ready', 'st.loading': 'Working…', 'st.done': 'AI result ready', 'st.error': 'Something went wrong',
   'demo.badge': 'Demo mode', 'demo.note': 'No AI is connected yet. Results are static samples.',
-  'ai.badge': 'Gemini AI', 'ai.note': 'Submitted code is sent to Google Gemini API. Gemini 4 Hydrogen is primary; Gemini 3.6 Flash is fallback.',
+  'ai.badge': 'Gemini AI', 'ai.note': 'Submitted code is sent to Google Gemini API. Gemini Helium is primary; Gemini 4 Hydrogen is fallback.',
   'ai.notConfigured': 'The Gemini API key is missing on the server. Add GEMINI_API_KEY to .env and restart the app.',
   'ai.authFailed': 'Gemini rejected the API key. Replace it with a valid key and restart the API server.',
   'ai.rateLimited': 'Gemini rate limits were reached for both models. Try again later.',
@@ -56,5 +56,5 @@ export const en = {
   'about.cap4': 'Generate code from a plain-language description.',
   'about.langs': 'Supported programming languages', 'about.project': 'Project information',
   'about.p1': 'AI requests are sent through a server-side Gemini integration.',
-  'about.p2': 'Gemini 4 Hydrogen is the primary model, with Gemini 3.6 Flash as fallback.',
+  'about.p2': 'Gemini Helium is the primary model, with Gemini 4 Hydrogen as fallback.',
 };

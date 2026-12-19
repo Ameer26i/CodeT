@@ -15,7 +15,7 @@ const success = () => new Response(JSON.stringify({
   }],
 }), { status: 200 });
 
-test('uses Gemini 3.6 Flash when Hydrogen is temporarily unavailable', async () => {
+test('uses Gemini 4 Hydrogen when Helium is temporarily unavailable', async () => {
   const models = [];
   const result = await runGemini(request, {
     apiKey: 'test-key',
