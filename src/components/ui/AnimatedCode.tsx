@@ -213,6 +213,7 @@ export function AnimatedCode({
   const gutterRef = useRef<HTMLDivElement>(null);
   const caretRef = useRef<HTMLSpanElement>(null);
   const target = useRef({ top: 0, left: 0 }); // مكان السكرول المطلوب (يوصله بنعومة)
+  const kickRef = useRef<() => void>(() => {});
 
   const times = useMemo(
     () => (data ? buildTimes(data.lines, speed, maxDuration) : null),
@@ -287,6 +288,7 @@ export function AnimatedCode({
       tg.left = box.scrollLeft + (c.right - b.right + 24);
     else if (c.left < b.left + gutterW + 8)
       tg.left = Math.max(0, box.scrollLeft - (b.left + gutterW + 8 - c.left));
+    kickRef.current();
   }, [pos.count]);
 
   // 4) السكرول يوصل للمكان المطلوب بحركة ناعمة (مو قفزات)
@@ -299,15 +301,25 @@ export function AnimatedCode({
       return cur + (Math.abs(step) < 1 ? Math.sign(d) : step);
     };
     const frame = () => {
+      raf = 0;
       const box = boxRef.current;
-      if (box) {
-        box.scrollTop = move(box.scrollTop, target.current.top);
-        box.scrollLeft = move(box.scrollLeft, target.current.left);
+      if (!box) return;
+      const prevTop = box.scrollTop;
+      const prevLeft = box.scrollLeft;
+      box.scrollTop = move(prevTop, target.current.top);
+      box.scrollLeft = move(prevLeft, target.current.left);
+      // نكمل بس إذا تحرك فعلاً (يغطي حالة الهدف أبعد من آخر نقطة ممكنة)
+      if (box.scrollTop !== prevTop || box.scrollLeft !== prevLeft) {
+        raf = requestAnimationFrame(frame);
       }
-      raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    kickRef.current = () => {
+      if (!raf) raf = requestAnimationFrame(frame);
+    };
+    return () => {
+      cancelAnimationFrame(raf);
+      kickRef.current = () => {};
+    };
   }, []);
 
   const count = pos.count;

@@ -7,13 +7,14 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { gsap } from 'gsap';
-import { ArrowUp, Info, X } from 'lucide-react';
+import { ArrowUp, Info, Mic, MicOff, X } from 'lucide-react';
 import { useI18n, type Lang } from '../../i18n';
 import { useTheme } from '../../theme/ThemeContext';
 import { CustomSelect, type SelectOption } from '../ui/CustomSelect';
 import { EmptyState, ErrorMessage } from '../feedback/States';
 import { Animated } from '../ui/Animated';
 import { AiProgress } from '../ui/AiProgress';
+import { useSpeech } from '../../hooks/useSpeech';
 
 export interface ChatMessage {
   q: string;
@@ -51,6 +52,8 @@ const STR = {
     empty: 'Nothing to explain yet.',
     placeholder: 'Ask something about your code…',
     send: 'Send',
+    startMic: 'Speak your question',
+    stopMic: 'Stop listening',
     thinking: 'Thinking…',
     thought: 'Thought for',
     explainSteps: [
@@ -71,6 +74,8 @@ const STR = {
     empty: 'ماكو شي للشرح لحد الآن.',
     placeholder: 'اسأل عن شي بالكود…',
     send: 'إرسال',
+    startMic: 'اسأل بصوتك',
+    stopMic: 'إيقاف الاستماع',
     thinking: 'يفكر…',
     thought: 'فكّر لمدة',
     explainSteps: ['قراءة الكود', 'تحليل المنطق', 'كتابة الشرح'],
@@ -111,6 +116,10 @@ export function ExplainDrawer({
   const prevLoading = useRef(loading);
   const prevChatLen = useRef(chat.length);
   const [draft, setDraft] = useState('');
+  const [spoken, setSpoken] = useState<string | null>(null);
+  const speech = useSpeech(outLang === 'ar' ? 'ar-IQ' : 'en-US', (text) =>
+    setSpoken((s) => (s ? `${s} ${text}` : text)),
+  );
 
   const getLayers = () =>
     gsap.utils.toArray<HTMLElement>('.sp-layer', wrapRef.current);
@@ -190,6 +199,11 @@ export function ExplainDrawer({
     const box = scrollRef.current;
     box?.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
   }, [chat]);
+
+  useEffect(() => {
+    if (!open) speech.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   // Escape يسكّر الدروير (إذا قائمة اللغة مفتوحة يسكّر القائمة بس)
   useEffect(() => {
@@ -348,14 +362,57 @@ export function ExplainDrawer({
           onSubmit={submit}
           className="flex items-center gap-2 border-t border-line p-3"
         >
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            maxLength={2000}
-            dir="auto"
-            placeholder={s.placeholder}
-            className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none transition focus:border-accent"
-          />
+          {spoken ? (
+            <div
+              dir={panelDir}
+              className="flex min-h-9 min-w-0 flex-1 items-center rounded-lg border border-accent bg-surface px-3 py-2 text-sm"
+            >
+              {draft && (
+                <span className="whitespace-pre-wrap">{draft}&nbsp;</span>
+              )}
+              <Animated
+                text={spoken}
+                speed={45}
+                dir={panelDir}
+                onDone={() => {
+                  window.setTimeout(() => {
+                    setDraft((d) => (d ? `${d} ${spoken}` : spoken));
+                    setSpoken(null);
+                  }, 700);
+                }}
+              />
+            </div>
+          ) : (
+            <input
+              name="explain-question"
+              autoComplete="off"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              maxLength={2000}
+              dir="auto"
+              placeholder={s.placeholder}
+              className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none transition focus:border-accent"
+            />
+          )}
+          {speech.supported && (
+            <button
+              type="button"
+              onClick={speech.listening ? speech.stop : speech.start}
+              aria-label={speech.listening ? s.stopMic : s.startMic}
+              aria-pressed={speech.listening}
+              className={`grid size-9 shrink-0 place-items-center rounded-lg border transition ${
+                speech.listening
+                  ? 'animate-pulse border-danger bg-danger/10 text-danger'
+                  : 'border-line text-muted hover:bg-line hover:text-fg'
+              }`}
+            >
+              {speech.listening ? (
+                <MicOff className="size-4" aria-hidden />
+              ) : (
+                <Mic className="size-4" aria-hidden />
+              )}
+            </button>
+          )}
           <button
             type="submit"
             aria-label={s.send}

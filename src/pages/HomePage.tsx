@@ -1,6 +1,8 @@
 import {
   type ComponentType,
   type CSSProperties,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -11,9 +13,7 @@ import { flushSync } from 'react-dom';
 import { Code2, Languages, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { useTheme } from '../theme/ThemeContext';
-import EditorPage from './EditorPage';
-import TranslatorPage from './TranslatorPage';
-import GeneratorPage from './GeneratorPage';
+import { loadEditor, loadGenerator, loadTranslator } from './loaders';
 import GradientASCII from '../components/effects/GradientASCII';
 import Heatwave, { warmHeatwave } from '../components/effects/Heatwave';
 import { LOGO_LANGUAGES } from '../data/logoLanguages';
@@ -25,6 +25,10 @@ import { TypewriterGradient } from '../components/ui/TypewriterGradient';
 import { JellyTabs } from '../components/ui/JellyTabs';
 import { MusicOrb } from '../components/ui/MusicOrb';
 import TechText from '../components/ui/TechText';
+
+const EditorPage = lazy(loadEditor);
+const TranslatorPage = lazy(loadTranslator);
+const GeneratorPage = lazy(loadGenerator);
 
 // Neutral ramp that ends in the accent, so the lime stays a small highlight (60-30-10).
 const DARK_COLORS = ['#303136', '#A1A1AA', '#F5F5F5', '#C6F432'];
@@ -89,6 +93,7 @@ let warmed = false;
 const warmUp = () => {
   if (warmed) return;
   warmed = true;
+  void loadEditor().catch(() => {});
   void import('@monaco-editor/react')
     .then((m) => m.loader.init())
     .catch(() => {});
@@ -655,7 +660,9 @@ export default function HomePage() {
                 </button>
               </div>
               <div className="flex-1 p-4">
-                <Active />
+                <Suspense fallback={null}>
+                  <Active />
+                </Suspense>
               </div>
             </div>
           </div>

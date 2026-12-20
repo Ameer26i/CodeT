@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Play, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { Mic, MicOff, Play, Sparkles } from 'lucide-react';
+import { useSpeech } from '../hooks/useSpeech';
 import { useI18n } from '../i18n';
 import { setHandoff } from '../utils/runHandoff';
 import type { LangId } from '../data/languages';
@@ -10,6 +11,7 @@ import { ErrorMessage } from '../components/feedback/States';
 import { TranslateButton } from '../components/ui/TranslateButton';
 import { PageHeader } from '../components/ui/PageHeader';
 import { AnimatedCode } from '../components/ui/AnimatedCode';
+import { Animated } from '../components/ui/Animated';
 import { AiProgress } from '../components/ui/AiProgress';
 
 export default function GeneratorPage() {
@@ -18,6 +20,13 @@ export default function GeneratorPage() {
   const [prompt, setPrompt] = useState('');
   const { status, result, error, run } = useServiceAction();
   const ar = uiLang === 'ar';
+  const [voiceLang, setVoiceLang] = useState<'ar-IQ' | 'en-US'>(
+    ar ? 'ar-IQ' : 'en-US',
+  );
+  const [spoken, setSpoken] = useState<string | null>(null);
+  const speech = useSpeech(voiceLang, (text) =>
+    setSpoken((s) => (s ? `${s} ${text}` : text)),
+  );
   const genSteps = ar
     ? [
         'قراءة الطلب وفهمه',
@@ -32,15 +41,11 @@ export default function GeneratorPage() {
         'Reviewing and polishing',
       ];
 
-  // الأنميشن يشتغل كل ما توصل نتيجة جديدة
-  const [typing, setTyping] = useState(false);
-  const [revealEnd, setRevealEnd] = useState(false);
-  useEffect(() => {
-    if (result?.code) {
-      setTyping(true);
-      setRevealEnd(false);
-    }
-  }, [result?.code]);
+  // الأنميشن يشتغل لكل نتيجة جديدة. نحسبه مباشرة من النتيجة (بدون useEffect)
+  // حتى ما يظهر الكود كامل للحظة قبل ما تبدأ الكتابة.
+  const [doneCode, setDoneCode] = useState<string | null>(null);
+  const typing = !!result?.code && result.code !== doneCode;
+  const revealEnd = !!result?.code && !typing;
 
   const runResult = () => {
     if (!result?.code) return;
@@ -74,7 +79,10 @@ export default function GeneratorPage() {
             loadingLabel={t('a.generating')}
             loading={status === 'loading'}
             disabled={!prompt.trim()}
-            onClick={() => void run({ action: 'generate', prompt, to })}
+            onClick={() => {
+              speech.stop();
+              void run({ action: 'generate', prompt, to });
+            }}
           />
         </div>
       </div>
@@ -98,15 +106,77 @@ export default function GeneratorPage() {
           htmlFor="generator-prompt"
           className="flex flex-col rounded-xl border border-line bg-surface p-3"
         >
-          <span className="mb-2 text-sm font-semibold">{t('gn.prompt')}</span>
-          <textarea
-            id="generator-prompt"
-            name="prompt"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder={t('gn.placeholder')}
-            className="min-h-72 flex-1 resize-y rounded-lg border border-line bg-page p-3 text-sm leading-6 outline-none focus:border-ring lg:min-h-82.5"
-          />
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="text-sm font-semibold">{t('gn.prompt')}</span>
+            {speech.supported && (
+              <button
+                type="button"
+                disabled={speech.listening}
+                onClick={() =>
+                  setVoiceLang((v) => (v === 'ar-IQ' ? 'en-US' : 'ar-IQ'))
+                }
+                aria-label="Voice language"
+                className="ms-auto rounded-md border border-line px-2 py-1 text-[11px] font-semibold text-muted transition hover:bg-line hover:text-fg disabled:opacity-50"
+              >
+                {voiceLang === 'ar-IQ' ? 'AR' : 'EN'}
+              </button>
+            )}
+            {speech.supported && (
+              <button
+                type="button"
+                onClick={speech.listening ? speech.stop : speech.start}
+                aria-label={
+                  speech.listening
+                    ? ar
+                      ? 'إيقاف الاستماع'
+                      : 'Stop listening'
+                    : ar
+                      ? 'اوصف بصوتك'
+                      : 'Describe by voice'
+                }
+                aria-pressed={speech.listening}
+                className={`grid size-8 place-items-center rounded-lg border transition ${
+                  speech.listening
+                    ? 'animate-pulse border-danger bg-danger/10 text-danger'
+                    : 'border-line text-muted hover:bg-line hover:text-fg'
+                }`}
+              >
+                {speech.listening ? (
+                  <MicOff className="size-4" aria-hidden />
+                ) : (
+                  <Mic className="size-4" aria-hidden />
+                )}
+              </button>
+            )}
+          </div>
+          {spoken ? (
+            <div
+              dir={voiceLang === 'ar-IQ' ? 'rtl' : 'ltr'}
+              className="min-h-72 flex-1 rounded-lg border border-accent bg-page p-3 text-sm leading-6 lg:min-h-82.5"
+            >
+              {prompt && <span className="whitespace-pre-wrap">{prompt} </span>}
+              <Animated
+                text={spoken}
+                speed={45}
+                dir={voiceLang === 'ar-IQ' ? 'rtl' : 'ltr'}
+                onDone={() => {
+                  window.setTimeout(() => {
+                    setPrompt((p) => (p ? `${p} ${spoken}` : spoken));
+                    setSpoken(null);
+                  }, 700);
+                }}
+              />
+            </div>
+          ) : (
+            <textarea
+              id="generator-prompt"
+              name="prompt"
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder={t('gn.placeholder')}
+              className="min-h-72 flex-1 resize-y rounded-lg border border-line bg-page p-3 text-sm leading-6 outline-none focus:border-ring lg:min-h-82.5"
+            />
+          )}
         </label>
 
         {typing && result?.code ? (
@@ -114,10 +184,7 @@ export default function GeneratorPage() {
             code={result.code}
             language={to}
             className="h-130"
-            onDone={() => {
-              setRevealEnd(true);
-              setTyping(false);
-            }}
+            onDone={() => setDoneCode(result.code)}
           />
         ) : (
           <ResultPanel
